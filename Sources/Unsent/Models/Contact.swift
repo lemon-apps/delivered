@@ -47,9 +47,20 @@ extension Contact {
     /// One line under the name in the conversation list.
     var previewText: String {
         guard let message = lastMessage else { return "No messages yet" }
-        if let text = message.text, !text.isEmpty { return text }
-        if let transcript = message.transcript, !transcript.isEmpty { return transcript }
-        if message.audioFileName != nil { return "Voice memo · \(durationText(message.duration))" }
-        return "No messages yet"
+        let preview = message.previewText
+        return preview.isEmpty ? "No messages yet" : preview
+    }
+}
+
+extension Message {
+    /// What a message reads as in a list or search result.
+    var previewText: String {
+        if let text, !text.isEmpty { return text }
+        if let transcript = transcript?.trimmingCharacters(in: .whitespacesAndNewlines),
+           !transcript.isEmpty {
+            return transcript
+        }
+        if audioFileName != nil { return "Voice memo · \(durationText(duration))" }
+        return ""
     }
 }

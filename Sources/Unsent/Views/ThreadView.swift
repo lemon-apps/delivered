@@ -5,6 +5,7 @@ import SwiftUI
 /// Messages come from SwiftData, so they survive closing and reopening the app.
 struct ThreadView: View {
     let contact: Contact
+    let focusMessageID: UUID?
 
     @Environment(\.modelContext) private var context
     @StateObject private var model = ThreadModel()
@@ -13,8 +14,9 @@ struct ThreadView: View {
     @State private var pendingDelete: Message?
     @State private var draft = ""
 
-    init(contact: Contact) {
+    init(contact: Contact, focusMessageID: UUID? = nil) {
         self.contact = contact
+        self.focusMessageID = focusMessageID
         let contactID = contact.id
         _messages = Query(
             filter: #Predicate<Message> { $0.contact?.id == contactID },
@@ -85,6 +87,13 @@ struct ThreadView: View {
                     LazyVStack(alignment: .trailing, spacing: 10) {
                         ForEach(messages) { message in
                             bubble(for: message)
+                                .padding(3)
+                                .overlay {
+                                    if message.id == focusMessageID {
+                                        RoundedRectangle(cornerRadius: 21, style: .continuous)
+                                            .stroke(Palette.bubble.opacity(0.55), lineWidth: 2)
+                                    }
+                                }
                                 .id(message.id)
                         }
                     }
@@ -95,6 +104,13 @@ struct ThreadView: View {
             .scrollDismissesKeyboard(.interactively)
             .task {
                 model.transcribeMissing(in: messages, context: context)
+                if let focusMessageID {
+                    // From search: land on that memo, centred and expanded.
+                    try? await Task.sleep(for: .milliseconds(180))
+                    withAnimation(.easeInOut(duration: 0.2)) {
+                        proxy.scrollTo(focusMessageID, anchor: .center)
+                    }
+                }
             }
             .onChange(of: messages.count) { _, _ in
                 scrollToNewest(proxy)
@@ -129,6 +145,7 @@ struct ThreadView: View {
                 message: message,
                 isPlaying: model.isPlaying(message),
                 isTranscribing: model.isTranscribing(message),
+                initiallyExpanded: message.id == focusMessageID,
                 onPlay: {
                     if let fileName = message.audioFileName {
                         model.togglePlayback(
@@ -280,7 +297,23 @@ struct VoiceBubble: View {
     let onPlay: () -> Void
     let onDelete: () -> Void
 
-    @State private var isExpanded = false
+    @State private var isExpanded: Bool
+
+    init(
+        message: Message,
+        isPlaying: Bool,
+        isTranscribing: Bool,
+        initiallyExpanded: Bool = false,
+        onPlay: @escaping () -> Void,
+        onDelete: @escaping () -> Void
+    ) {
+        self.message = message
+        self.isPlaying = isPlaying
+        self.isTranscribing = isTranscribing
+        self.onPlay = onPlay
+        self.onDelete = onDelete
+        _isExpanded = State(initialValue: initiallyExpanded)
+    }
 
     private var transcript: String? {
         guard let text = message.transcript?.trimmingCharacters(in: .whitespacesAndNewlines),

@@ -2,25 +2,34 @@ import SwiftData
 import SwiftUI
 
 /// The home screen: everyone you talk to, like the Messages conversation list.
+/// Pull down to search across every thread by words or date.
 struct ContactsListView: View {
     @Environment(\.modelContext) private var context
     @Query private var contacts: [Contact]
 
-    @State private var path: [Contact] = []
+    @State private var path: [ThreadRoute] = []
     @State private var editorRoute: EditorRoute?
     @State private var contactPendingDelete: Contact?
     @State private var showingSettings = false
+    @State private var searchQuery = ""
 
     var body: some View {
         NavigationStack(path: $path) {
             Group {
-                if contacts.isEmpty {
+                if !trimmedQuery.isEmpty {
+                    searchResults
+                } else if contacts.isEmpty {
                     emptyState
                 } else {
                     list
                 }
             }
             .navigationTitle("Unsent")
+            .searchable(
+                text: $searchQuery,
+                placement: .navigationBarDrawer(displayMode: .always),
+                prompt: "Search"
+            )
             .toolbar {
                 ToolbarItemGroup(placement: .topBarTrailing) {
                     Button {
@@ -38,12 +47,14 @@ struct ContactsListView: View {
                     .accessibilityLabel("Settings")
                 }
             }
-            .navigationDestination(for: Contact.self) { contact in
-                ThreadView(contact: contact)
+            .navigationDestination(for: ThreadRoute.self) { route in
+                if let contact = contacts.first(where: { $0.id == route.contactID }) {
+                    ThreadView(contact: contact, focusMessageID: route.messageID)
+                }
             }
             .sheet(item: $editorRoute) { route in
                 ContactEditorView(contact: route.contact) { created in
-                    path.append(created)
+                    path.append(ThreadRoute(contactID: created.id, messageID: nil))
                 }
             }
             .alert(
@@ -61,6 +72,43 @@ struct ContactsListView: View {
         }
         .sheet(isPresented: $showingSettings) {
             SettingsView()
+        }
+    }
+
+    // MARK: - Search
+
+    private var trimmedQuery: String {
+        searchQuery.trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+
+    private var searchResults: some View {
+        let results = SearchIndex.results(in: contacts, query: trimmedQuery)
+        return Group {
+            if results.isEmpty {
+                VStack(spacing: 8) {
+                    Text("No matches.")
+                        .font(.body.weight(.medium))
+                        .foregroundStyle(.secondary)
+                    Text("Try a word or a date, like “December 23”.")
+                        .font(.subheadline)
+                        .foregroundStyle(.tertiary)
+                }
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .padding(.horizontal, 32)
+                .multilineTextAlignment(.center)
+            } else {
+                List {
+                    ForEach(results) { result in
+                        NavigationLink(value: ThreadRoute(
+                            contactID: result.contact.id,
+                            messageID: result.message.id
+                        )) {
+                            SearchResultRow(result: result)
+                        }
+                    }
+                }
+                .listStyle(.plain)
+            }
         }
     }
 
@@ -118,9 +166,7 @@ struct ContactsListView: View {
     }
 
     private func row(for contact: Contact) -> some View {
-        NavigationLink {
-            ThreadView(contact: contact)
-        } label: {
+        NavigationLink(value: ThreadRoute(contactID: contact.id, messageID: nil)) {
             ContactRow(contact: contact)
         }
         .swipeActions(edge: .trailing, allowsFullSwipe: false) {
@@ -172,6 +218,13 @@ struct ContactsListView: View {
         contact.isPinned.toggle()
         try? context.save()
     }
+}
+
+/// Everything a pushed thread needs to know: whose conversation,
+/// and optionally which memo to land on (from a search result).
+private struct ThreadRoute: Hashable {
+    let contactID: UUID
+    let messageID: UUID?
 }
 
 private struct EditorRoute: Identifiable {
