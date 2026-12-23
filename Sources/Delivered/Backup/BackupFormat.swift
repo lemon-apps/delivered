@@ -55,7 +55,7 @@ enum MarkdownIndex {
         let messageCount = backup.contacts.reduce(0) { $0 + $1.messages.count }
 
         var lines: [String] = []
-        lines.append("# Unsent export")
+        lines.append("# Delivered export")
         lines.append("")
         lines.append("Exported \(backup.exportedAt)")
         lines.append("")

@@ -1,7 +1,7 @@
 import Compression
 import Foundation
 
-/// A small ZIP writer and reader, enough for Unsent's backups.
+/// A small ZIP writer and reader, enough for Delivered's backups.
 ///
 /// Writing uses no compression ("stored"): audio is already compressed and the
 /// text is tiny, so this keeps the code simple and the files universal.
@@ -138,7 +138,7 @@ enum ZipArchive {
             case 8:
                 files[name] = try inflate(raw, expectedSize: uncompressedSize)
             default:
-                throw ZipError.unsupported("This archive uses a compression method Unsent can’t read (method \(method)). Save it with no compression and try again.")
+                throw ZipError.unsupported("This archive uses a compression method Delivered can’t read (method \(method)). Save it with no compression and try again.")
             }
         }
         return files

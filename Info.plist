@@ -3,6 +3,6 @@
 <plist version="1.0">
 <dict>
 	<key>NSMicrophoneUsageDescription</key>
-	<string>Unsent uses the microphone only to record your voice memos. Recordings stay on this iPhone.</string>
+	<string>Delivered uses the microphone only to record your voice memos. Recordings stay on this iPhone.</string>
 </dict>
 </plist>

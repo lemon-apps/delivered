@@ -24,7 +24,7 @@ struct ContactsListView: View {
                     list
                 }
             }
-            .navigationTitle("Unsent")
+            .navigationTitle("Delivered")
             .searchable(
                 text: $searchQuery,
                 placement: .navigationBarDrawer(displayMode: .always),

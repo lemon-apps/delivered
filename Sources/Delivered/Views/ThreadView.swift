@@ -52,7 +52,7 @@ struct ThreadView: View {
             .safeAreaInset(edge: .bottom, spacing: 0) {
                 composer
             }
-            .alert("Unsent", isPresented: showingAlert) {
+            .alert("Delivered", isPresented: showingAlert) {
                 Button("OK", role: .cancel) { model.alertMessage = nil }
             } message: {
                 Text(model.alertMessage ?? "")

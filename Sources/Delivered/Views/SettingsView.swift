@@ -42,7 +42,7 @@ struct SettingsView: View {
 
                 Section("About") {
                     VStack(alignment: .leading, spacing: 6) {
-                        Text("Unsent")
+                        Text("Delivered")
                             .font(.headline)
                         Text("A private place to say things to someone who isn’t replying. No accounts, no servers, no analytics. Your words stay on this iPhone.")
                             .font(.footnote)

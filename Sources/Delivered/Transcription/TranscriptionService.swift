@@ -3,7 +3,7 @@ import Foundation
 import os
 import Speech
 
-private let transcriptionLog = Logger(subsystem: "com.example.Unsent", category: "Transcription")
+private let transcriptionLog = Logger(subsystem: "io.github.lemon-apps.delivered", category: "Transcription")
 
 enum TranscriptionError: LocalizedError {
     case unavailable

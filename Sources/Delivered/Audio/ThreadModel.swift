@@ -4,7 +4,7 @@ import Foundation
 import os
 import SwiftData
 
-private let transcriptionFailureLog = Logger(subsystem: "com.example.Unsent", category: "Transcription")
+private let transcriptionFailureLog = Logger(subsystem: "io.github.lemon-apps.delivered", category: "Transcription")
 
 /// Owns the audio session, the recorder and the player for a thread.
 /// When a recording finishes, a `Message` is inserted into SwiftData and the

@@ -2,7 +2,7 @@ import SwiftData
 import SwiftUI
 
 @main
-struct UnsentApp: App {
+struct DeliveredApp: App {
     var body: some Scene {
         WindowGroup {
             ContactsListView()

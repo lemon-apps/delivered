@@ -9,9 +9,9 @@ enum BackupError: LocalizedError {
     var errorDescription: String? {
         switch self {
         case .notAnExport:
-            return "That file isn’t an Unsent export. Choose the .zip file that Export Everything saved."
+            return "That file isn’t a Delivered export. Choose the .zip file that Export Everything saved."
         case .unsupportedVersion(let version):
-            return "That export is from a newer version of Unsent (format \(version)). Update the app and try again."
+            return "That export is from a newer version of Delivered (format \(version)). Update the app and try again."
         case .saveFailed(let reason):
             return "The export was read, but your library could not be saved: \(reason)"
         }
@@ -69,7 +69,7 @@ struct ImportSummary {
 /// anything it had to skip.
 @MainActor
 enum BackupService {
-    static let formatName = "unsent-export"
+    static let formatName = "delivered-export"
     static let formatVersion = 1
 
     // MARK: - Export
@@ -148,7 +148,7 @@ enum BackupService {
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
 
         let stamp = exportStamp(from: exportedAt)
-        let url = directory.appendingPathComponent("Unsent-Export-\(stamp).zip")
+        let url = directory.appendingPathComponent("Delivered-Export-\(stamp).zip")
         try archive.write(to: url, options: .atomic)
         return url
     }

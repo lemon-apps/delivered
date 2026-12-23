@@ -3,7 +3,7 @@
 import PackageDescription
 
 let package = Package(
-    name: "Unsent",
+    name: "Delivered",
     platforms: [
         .iOS("26.0"),
     ],
@@ -11,13 +11,13 @@ let package = Package(
         // An xtool project contains exactly one library product,
         // which xtool packs into the iOS app.
         .library(
-            name: "Unsent",
-            targets: ["Unsent"]
+            name: "Delivered",
+            targets: ["Delivered"]
         ),
     ],
     targets: [
         .target(
-            name: "Unsent"
+            name: "Delivered"
         ),
     ]
 )
