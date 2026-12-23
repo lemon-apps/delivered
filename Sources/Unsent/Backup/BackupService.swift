@@ -1,0 +1,298 @@
+import Foundation
+import SwiftData
+
+enum BackupError: LocalizedError {
+    case notAnExport
+    case unsupportedVersion(Int)
+    case saveFailed(String)
+
+    var errorDescription: String? {
+        switch self {
+        case .notAnExport:
+            return "That file isn’t an Unsent export. Choose the .zip file that Export Everything saved."
+        case .unsupportedVersion(let version):
+            return "That export is from a newer version of Unsent (format \(version)). Update the app and try again."
+        case .saveFailed(let reason):
+            return "The export was read, but your library could not be saved: \(reason)"
+        }
+    }
+}
+
+struct ImportSummary {
+    var contactsAdded = 0
+    var messagesAdded = 0
+    var alreadyPresent = 0
+    var skippedMissingAudio = 0
+    var skippedInvalid = 0
+
+    var title: String {
+        contactsAdded == 0 && messagesAdded == 0 ? "Nothing New" : "Restore Complete"
+    }
+
+    var message: String {
+        var parts: [String] = []
+        if contactsAdded > 0 {
+            parts.append("\(contactsAdded) \(contactsAdded == 1 ? "person" : "people")")
+        }
+        if messagesAdded > 0 {
+            parts.append("\(messagesAdded) \(messagesAdded == 1 ? "memo or message" : "memos and messages")")
+        }
+
+        var text: String
+        if parts.isEmpty {
+            text = "Everything in this export is already on this phone. Nothing was changed."
+        } else {
+            text = "Restored " + parts.joined(separator: " and ") + "."
+        }
+        if alreadyPresent > 0 {
+            text += "\n\(alreadyPresent) \(alreadyPresent == 1 ? "entry was" : "entries were") already here and left untouched."
+        }
+        if skippedMissingAudio > 0 {
+            text += "\n\(skippedMissingAudio) voice \(skippedMissingAudio == 1 ? "memo was" : "memos were") skipped because the audio file was missing from the export."
+        }
+        if skippedInvalid > 0 {
+            text += "\n\(skippedInvalid) \(skippedInvalid == 1 ? "entry was" : "entries were") skipped because \(skippedInvalid == 1 ? "it was" : "they were") incomplete or unreadable."
+        }
+        return text
+    }
+}
+
+/// Export and restore. The export is a plain zip folder:
+///
+///     export.json   everything, machine-readable
+///     index.md      the same thing in readable Markdown
+///     audio/        every voice memo (.m4a)
+///     photos/       contact photos, if any
+///
+/// Restoring is additive: it never deletes or overwrites what is already on
+/// the phone, matches by ID so importing twice changes nothing, and reports
+/// anything it had to skip.
+@MainActor
+enum BackupService {
+    static let formatName = "unsent-export"
+    static let formatVersion = 1
+
+    // MARK: - Export
+
+    static func export(from context: ModelContext) throws -> URL {
+        let contacts = try context.fetch(FetchDescriptor<Contact>(sortBy: [SortDescriptor(\.createdAt)]))
+        let exportedAt = Date()
+
+        var manifestContacts: [BackupContact] = []
+        var photoEntries: [ZipArchive.Entry] = []
+        var audioEntries: [ZipArchive.Entry] = []
+
+        for contact in contacts {
+            var photoPath: String?
+            if let data = contact.photoData, !data.isEmpty {
+                let path = "photos/\(contact.id.uuidString).\(photoExtension(for: data))"
+                photoPath = path
+                photoEntries.append(.init(name: path, data: data))
+            }
+
+            let ordered = (contact.messages ?? []).sorted(by: isOrderedBefore)
+            var exportedMessages: [BackupMessage] = []
+            for message in ordered {
+                var audioPath: String?
+                if let fileName = message.audioFileName {
+                    let url = AudioFiles.url(for: fileName)
+                    if let data = try? Data(contentsOf: url) {
+                        let path = "audio/\(fileName)"
+                        audioPath = path
+                        audioEntries.append(.init(name: path, data: data))
+                    }
+                }
+                exportedMessages.append(BackupMessage(
+                    id: message.id.uuidString,
+                    createdAt: isoString(from: message.createdAt),
+                    text: message.text,
+                    transcript: message.transcript,
+                    audio: audioPath,
+                    duration: message.duration,
+                    wasInterrupted: message.wasInterrupted
+                ))
+            }
+
+            manifestContacts.append(BackupContact(
+                id: contact.id.uuidString,
+                name: contact.name,
+                isPinned: contact.isPinned,
+                createdAt: isoString(from: contact.createdAt),
+                photo: photoPath,
+                messages: exportedMessages
+            ))
+        }
+
+        let manifest = BackupFile(
+            format: formatName,
+            version: formatVersion,
+            exportedAt: isoString(from: exportedAt),
+            contacts: manifestContacts
+        )
+
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes]
+        let json = try encoder.encode(manifest)
+
+        var entries: [ZipArchive.Entry] = [
+            .init(name: "export.json", data: json),
+            .init(name: "index.md", data: Data(MarkdownIndex.render(manifest).utf8)),
+        ]
+        entries.append(contentsOf: photoEntries)
+        entries.append(contentsOf: audioEntries)
+
+        let archive = ZipArchive.makeArchive(entries: entries)
+
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent("Exports", isDirectory: true)
+        try? FileManager.default.removeItem(at: directory)
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+
+        let stamp = exportStamp(from: exportedAt)
+        let url = directory.appendingPathComponent("Unsent-Export-\(stamp).zip")
+        try archive.write(to: url, options: .atomic)
+        return url
+    }
+
+    // MARK: - Import
+
+    static func importArchive(from url: URL, into context: ModelContext) throws -> ImportSummary {
+        let isScoped = url.startAccessingSecurityScopedResource()
+        defer { if isScoped { url.stopAccessingSecurityScopedResource() } }
+
+        let archiveData = try Data(contentsOf: url, options: .mappedIfSafe)
+        let entries = try ZipArchive.read(archiveData)
+
+        guard let manifestData = entries["export.json"] else {
+            throw BackupError.notAnExport
+        }
+        guard let manifest = try? JSONDecoder().decode(BackupFile.self, from: manifestData),
+              manifest.format == formatName else {
+            throw BackupError.notAnExport
+        }
+        guard manifest.version == formatVersion else {
+            throw BackupError.unsupportedVersion(manifest.version)
+        }
+
+        let existingContacts = try context.fetch(FetchDescriptor<Contact>())
+        var contactsByID: [UUID: Contact] = [:]
+        for contact in existingContacts { contactsByID[contact.id] = contact }
+
+        let existingMessages = try context.fetch(FetchDescriptor<Message>())
+        var messageIDs = Set(existingMessages.map(\.id))
+
+        var summary = ImportSummary()
+        try AudioFiles.prepareDirectory()
+
+        for exportedContact in manifest.contacts {
+            guard let contactID = UUID(uuidString: exportedContact.id),
+                  !exportedContact.name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
+                summary.skippedInvalid += 1
+                continue
+            }
+
+            let contact: Contact
+            if let existing = contactsByID[contactID] {
+                contact = existing
+            } else {
+                let created = Contact(
+                    name: exportedContact.name,
+                    photoData: nil,
+                    isPinned: exportedContact.isPinned,
+                    createdAt: isoDate(from: exportedContact.createdAt) ?? Date()
+                )
+                created.id = contactID
+                if let photoPath = exportedContact.photo, let photo = entries[photoPath] {
+                    created.photoData = photo
+                }
+                context.insert(created)
+                contactsByID[contactID] = created
+                summary.contactsAdded += 1
+                contact = created
+            }
+
+            for exportedMessage in exportedContact.messages {
+                guard let messageID = UUID(uuidString: exportedMessage.id) else {
+                    summary.skippedInvalid += 1
+                    continue
+                }
+                if messageIDs.contains(messageID) {
+                    summary.alreadyPresent += 1
+                    continue
+                }
+
+                var audioFileName: String?
+                if let audioPath = exportedMessage.audio {
+                    guard let audio = entries[audioPath] else {
+                        summary.skippedMissingAudio += 1
+                        continue
+                    }
+                    let candidate = URL(fileURLWithPath: audioPath).lastPathComponent
+                    let fileName = isSafeFileName(candidate) ? candidate : AudioFiles.newFileName()
+                    let destination = AudioFiles.url(for: fileName)
+                    do {
+                        try audio.write(to: destination, options: .atomic)
+                    } catch {
+                        summary.skippedInvalid += 1
+                        continue
+                    }
+                    AudioFiles.protect(destination)
+                    audioFileName = fileName
+                }
+
+                let hasText = !(exportedMessage.text ?? "").isEmpty
+                guard audioFileName != nil || hasText else {
+                    summary.skippedInvalid += 1
+                    continue
+                }
+
+                let message = Message(
+                    audioFileName: audioFileName,
+                    duration: exportedMessage.duration,
+                    text: exportedMessage.text,
+                    transcript: exportedMessage.transcript,
+                    wasInterrupted: exportedMessage.wasInterrupted,
+                    createdAt: isoDate(from: exportedMessage.createdAt) ?? Date(),
+                    contact: contact
+                )
+                message.id = messageID
+                context.insert(message)
+                messageIDs.insert(messageID)
+                summary.messagesAdded += 1
+            }
+        }
+
+        if context.hasChanges {
+            do {
+                try context.save()
+            } catch {
+                context.rollback()
+                throw BackupError.saveFailed(error.localizedDescription)
+            }
+        }
+        return summary
+    }
+
+    // MARK: - Helpers
+
+    private static func isOrderedBefore(_ a: Message, _ b: Message) -> Bool {
+        if a.createdAt != b.createdAt { return a.createdAt < b.createdAt }
+        return a.id.uuidString < b.id.uuidString
+    }
+
+    private static func isSafeFileName(_ name: String) -> Bool {
+        !name.isEmpty && !name.hasPrefix(".") && !name.contains("/") && !name.contains("\\") && !name.contains("..")
+    }
+
+    private static func photoExtension(for data: Data) -> String {
+        if data.starts(with: [0xFF, 0xD8, 0xFF]) { return "jpg" }
+        if data.starts(with: [0x89, 0x50, 0x4E, 0x47]) { return "png" }
+        return "img"
+    }
+
+    private static func exportStamp(from date: Date) -> String {
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: "en_US_POSIX")
+        formatter.dateFormat = "yyyy-MM-dd-HHmm"
+        return formatter.string(from: date)
+    }
+}

@@ -9,6 +9,7 @@ struct ThreadView: View {
     @Environment(\.modelContext) private var context
     @StateObject private var model = ThreadModel()
     @Query private var messages: [Message]
+    @State private var showingSettings = false
 
     init(contact: Contact) {
         self.contact = contact
@@ -33,6 +34,9 @@ struct ThreadView: View {
             Button("OK", role: .cancel) { model.alertMessage = nil }
         } message: {
             Text(model.alertMessage ?? "")
+        }
+        .sheet(isPresented: $showingSettings) {
+            SettingsView()
         }
     }
 
@@ -63,6 +67,20 @@ struct ThreadView: View {
         .padding(.bottom, 10)
         .accessibilityElement(children: .combine)
         .accessibilityLabel(contact.name)
+        .overlay(alignment: .topTrailing) {
+            Button {
+                showingSettings = true
+            } label: {
+                Image(systemName: "ellipsis.circle")
+                    .font(.title3)
+                    .foregroundStyle(.secondary)
+                    .frame(width: 44, height: 44)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .padding(.trailing, 4)
+            .accessibilityLabel("Settings")
+        }
     }
 
     // MARK: - Bubbles

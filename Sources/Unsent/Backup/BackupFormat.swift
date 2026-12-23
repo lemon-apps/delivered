@@ -1,0 +1,97 @@
+import Foundation
+
+/// The JSON inside an export, plus the readable Markdown index.
+/// Field names are stable and versioned: future versions can read v1 files.
+struct BackupFile: Codable {
+    var format: String
+    var version: Int
+    var exportedAt: String
+    var contacts: [BackupContact]
+}
+
+struct BackupContact: Codable {
+    var id: String
+    var name: String
+    var isPinned: Bool
+    var createdAt: String
+    /// e.g. "photos/<id>.jpg", or nil when there is no photo.
+    var photo: String?
+    var messages: [BackupMessage]
+}
+
+struct BackupMessage: Codable {
+    var id: String
+    var createdAt: String
+    /// Typed message body; nil for voice memos.
+    var text: String?
+    var transcript: String?
+    /// e.g. "audio/<id>.m4a", or nil for typed messages.
+    var audio: String?
+    var duration: Double
+    var wasInterrupted: Bool
+}
+
+/// ISO-8601 with milliseconds, in UTC. Falls back to plain ISO-8601 when reading.
+func isoString(from date: Date) -> String {
+    let formatter = ISO8601DateFormatter()
+    formatter.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
+    return formatter.string(from: date)
+}
+
+func isoDate(from string: String) -> Date? {
+    let fractional = ISO8601DateFormatter()
+    fractional.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
+    if let date = fractional.date(from: string) { return date }
+    let plain = ISO8601DateFormatter()
+    plain.formatOptions = [.withInternetDateTime]
+    return plain.date(from: string)
+}
+
+/// Writes `index.md`: the same backup in words a person can read in any editor.
+enum MarkdownIndex {
+    static func render(_ backup: BackupFile) -> String {
+        let local = DateFormatter()
+        local.dateFormat = "yyyy-MM-dd HH:mm"
+        let messageCount = backup.contacts.reduce(0) { $0 + $1.messages.count }
+
+        var lines: [String] = []
+        lines.append("# Unsent export")
+        lines.append("")
+        lines.append("Exported \(backup.exportedAt)")
+        lines.append("")
+        lines.append("\(backup.contacts.count) \(backup.contacts.count == 1 ? "person" : "people") · \(messageCount) \(messageCount == 1 ? "entry" : "entries")")
+        lines.append("")
+
+        for contact in backup.contacts {
+            lines.append("## \(contact.name)")
+            lines.append("")
+            if let photo = contact.photo {
+                lines.append("Photo: `\(photo)`")
+                lines.append("")
+            }
+            if contact.messages.isEmpty {
+                lines.append("_No messages yet._")
+                lines.append("")
+                continue
+            }
+            for message in contact.messages {
+                let when = isoDate(from: message.createdAt).map { local.string(from: $0) } ?? message.createdAt
+                if let audio = message.audio {
+                    var line = "- **\(when)** — Voice memo, \(durationText(message.duration)) · `\(audio)`"
+                    if message.wasInterrupted { line += " · *Interrupted*" }
+                    lines.append(line)
+                    if let transcript = message.transcript, !transcript.isEmpty {
+                        for part in transcript.split(separator: "\n", omittingEmptySubsequences: false) {
+                            lines.append("  > \(part)")
+                        }
+                    }
+                } else if let text = message.text {
+                    let flat = text.replacingOccurrences(of: "\n", with: "\n  ")
+                    lines.append("- **\(when)** — Message: \(flat)")
+                }
+            }
+            lines.append("")
+        }
+        return lines.joined(separator: "\n")
+    }
+}
