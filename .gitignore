@@ -8,3 +8,6 @@ DerivedData/
 .netrc
 
 /xtool
+
+# xtool editor integration output
+/.bsp
