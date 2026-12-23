@@ -191,7 +191,8 @@ final class ThreadModel: ObservableObject {
         playingID == message.id
     }
 
-    private func stopPlayback() {
+    /// Stops playback immediately, if anything is playing.
+    func stopPlayback() {
         playbackTask?.cancel()
         playbackTask = nil
         player?.stop()

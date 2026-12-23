@@ -5,7 +5,7 @@ import SwiftUI
 struct UnsentApp: App {
     var body: some Scene {
         WindowGroup {
-            RootView()
+            ContactsListView()
         }
         .modelContainer(for: [Contact.self, Message.self])
     }

@@ -10,6 +10,7 @@ struct ThreadView: View {
     @StateObject private var model = ThreadModel()
     @Query private var messages: [Message]
     @State private var showingSettings = false
+    @State private var pendingDelete: Message?
 
     init(contact: Contact) {
         self.contact = contact
@@ -21,23 +22,41 @@ struct ThreadView: View {
     }
 
     var body: some View {
-        VStack(spacing: 0) {
-            header
-            Divider()
-            messageList
-        }
-        .background(Color(.systemBackground))
-        .safeAreaInset(edge: .bottom, spacing: 0) {
-            composer
-        }
-        .alert("Unsent", isPresented: showingAlert) {
-            Button("OK", role: .cancel) { model.alertMessage = nil }
-        } message: {
-            Text(model.alertMessage ?? "")
-        }
-        .sheet(isPresented: $showingSettings) {
-            SettingsView()
-        }
+        messageList
+            .background(Color(.systemBackground))
+            .navigationTitle(contact.name)
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .principal) {
+                    HStack(spacing: 8) {
+                        ContactAvatar(contact: contact, size: 30)
+                        Text(contact.name)
+                            .font(.headline)
+                            .lineLimit(1)
+                    }
+                    .accessibilityElement(children: .combine)
+                    .accessibilityLabel(contact.name)
+                }
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button {
+                        showingSettings = true
+                    } label: {
+                        Image(systemName: "ellipsis.circle")
+                    }
+                    .accessibilityLabel("Settings")
+                }
+            }
+            .safeAreaInset(edge: .bottom, spacing: 0) {
+                composer
+            }
+            .alert("Unsent", isPresented: showingAlert) {
+                Button("OK", role: .cancel) { model.alertMessage = nil }
+            } message: {
+                Text(model.alertMessage ?? "")
+            }
+            .sheet(isPresented: $showingSettings) {
+                SettingsView()
+            }
     }
 
     private var showingAlert: Binding<Bool> {
@@ -47,40 +66,11 @@ struct ThreadView: View {
         )
     }
 
-    // MARK: - Header
-
-    private var header: some View {
-        VStack(spacing: 6) {
-            Circle()
-                .fill(Color.secondary.opacity(0.18))
-                .frame(width: 58, height: 58)
-                .overlay {
-                    Text(contact.initials)
-                        .font(.title2.weight(.medium))
-                        .foregroundStyle(.secondary)
-                }
-            Text(contact.name)
-                .font(.headline)
-        }
-        .frame(maxWidth: .infinity)
-        .padding(.top, 4)
-        .padding(.bottom, 10)
-        .accessibilityElement(children: .combine)
-        .accessibilityLabel(contact.name)
-        .overlay(alignment: .topTrailing) {
-            Button {
-                showingSettings = true
-            } label: {
-                Image(systemName: "ellipsis.circle")
-                    .font(.title3)
-                    .foregroundStyle(.secondary)
-                    .frame(width: 44, height: 44)
-                    .contentShape(Rectangle())
-            }
-            .buttonStyle(.plain)
-            .padding(.trailing, 4)
-            .accessibilityLabel("Settings")
-        }
+    private var deleteIsPresented: Binding<Bool> {
+        Binding(
+            get: { pendingDelete != nil },
+            set: { if !$0 { pendingDelete = nil } }
+        )
     }
 
     // MARK: - Bubbles
@@ -95,15 +85,19 @@ struct ThreadView: View {
                         ForEach(messages) { message in
                             MessageBubble(
                                 message: message,
-                                isPlaying: model.isPlaying(message)
-                            ) {
-                                if let fileName = message.audioFileName {
-                                    model.togglePlayback(
-                                        id: message.id,
-                                        url: AudioFiles.url(for: fileName)
-                                    )
+                                isPlaying: model.isPlaying(message),
+                                onTap: {
+                                    if let fileName = message.audioFileName {
+                                        model.togglePlayback(
+                                            id: message.id,
+                                            url: AudioFiles.url(for: fileName)
+                                        )
+                                    }
+                                },
+                                onDelete: {
+                                    pendingDelete = message
                                 }
-                            }
+                            )
                             .id(message.id)
                         }
                     }
@@ -117,6 +111,18 @@ struct ThreadView: View {
                 withAnimation(.easeOut(duration: 0.2)) {
                     proxy.scrollTo(newest.id, anchor: .bottom)
                 }
+            }
+            .alert(
+                "Delete this memo?",
+                isPresented: deleteIsPresented,
+                presenting: pendingDelete
+            ) { message in
+                Button("Delete", role: .destructive) {
+                    delete(message)
+                }
+                Button("Cancel", role: .cancel) {}
+            } message: { _ in
+                Text("The recording and its transcript will be removed. This can’t be undone.")
             }
         }
     }
@@ -132,6 +138,13 @@ struct ThreadView: View {
         }
         .frame(maxWidth: .infinity)
         .padding(.top, 160)
+    }
+
+    private func delete(_ message: Message) {
+        if model.isPlaying(message) {
+            model.stopPlayback()
+        }
+        Library.delete(message: message, in: context)
     }
 
     // MARK: - Composer
@@ -188,6 +201,7 @@ struct MessageBubble: View {
     let message: Message
     let isPlaying: Bool
     let onTap: () -> Void
+    let onDelete: () -> Void
 
     var body: some View {
         Button(action: onTap) {
@@ -207,6 +221,11 @@ struct MessageBubble: View {
             .background(Palette.bubble, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
         }
         .buttonStyle(.plain)
+        .contextMenu {
+            Button(role: .destructive, action: onDelete) {
+                Label("Delete Memo", systemImage: "trash")
+            }
+        }
         .accessibilityLabel(isPlaying ? "Playing voice memo" : "Voice memo")
         .accessibilityValue("\(durationText(message.duration)), \(message.createdAt.formatted(date: .omitted, time: .shortened))")
         .accessibilityHint(isPlaying ? "Double tap to stop" : "Double tap to play")

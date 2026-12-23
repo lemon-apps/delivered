@@ -34,4 +34,22 @@ extension Contact {
         let letters = words.compactMap { $0.first }.map(String.init).joined()
         return letters.isEmpty ? "?" : letters.uppercased()
     }
+
+    /// When this thread was last used; threads float to the top by this.
+    var lastActivityAt: Date {
+        (messages ?? []).map(\.createdAt).max() ?? createdAt
+    }
+
+    var lastMessage: Message? {
+        (messages ?? []).max { $0.createdAt < $1.createdAt }
+    }
+
+    /// One line under the name in the conversation list.
+    var previewText: String {
+        guard let message = lastMessage else { return "No messages yet" }
+        if let text = message.text, !text.isEmpty { return text }
+        if let transcript = message.transcript, !transcript.isEmpty { return transcript }
+        if message.audioFileName != nil { return "Voice memo · \(durationText(message.duration))" }
+        return "No messages yet"
+    }
 }
