@@ -93,6 +93,9 @@ struct ThreadView: View {
                 }
             }
             .scrollDismissesKeyboard(.interactively)
+            .task {
+                model.transcribeMissing(in: messages, context: context)
+            }
             .onChange(of: messages.count) { _, _ in
                 scrollToNewest(proxy)
             }
@@ -125,7 +128,8 @@ struct ThreadView: View {
             VoiceBubble(
                 message: message,
                 isPlaying: model.isPlaying(message),
-                onTap: {
+                isTranscribing: model.isTranscribing(message),
+                onPlay: {
                     if let fileName = message.audioFileName {
                         model.togglePlayback(
                             id: message.id,
@@ -272,35 +276,95 @@ struct ThreadView: View {
 struct VoiceBubble: View {
     let message: Message
     let isPlaying: Bool
-    let onTap: () -> Void
+    let isTranscribing: Bool
+    let onPlay: () -> Void
     let onDelete: () -> Void
 
+    @State private var isExpanded = false
+
+    private var transcript: String? {
+        guard let text = message.transcript?.trimmingCharacters(in: .whitespacesAndNewlines),
+              !text.isEmpty else { return nil }
+        return text
+    }
+
     var body: some View {
-        Button(action: onTap) {
-            HStack(spacing: 8) {
-                Image(systemName: isPlaying ? "pause.fill" : "play.fill")
-                    .font(.body.weight(.semibold))
-                    .frame(width: 16)
-                Text(durationText(message.duration))
-                    .font(.body.monospacedDigit())
-                Text(message.createdAt, style: .time)
-                    .font(.caption2)
-                    .opacity(0.8)
+        VStack(alignment: .trailing, spacing: 6) {
+            HStack(spacing: 0) {
+                Button(action: onPlay) {
+                    Image(systemName: isPlaying ? "pause.fill" : "play.fill")
+                        .font(.body.weight(.semibold))
+                        .frame(width: 44, height: 40)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(isPlaying ? "Pause voice memo" : "Play voice memo")
+                .accessibilityValue(durationText(message.duration))
+
+                // Tapping the rest of the bubble shows or hides the transcript.
+                Button {
+                    withAnimation(.easeInOut(duration: 0.15)) {
+                        isExpanded.toggle()
+                    }
+                } label: {
+                    HStack(spacing: 6) {
+                        Text(durationText(message.duration))
+                            .font(.body.monospacedDigit())
+                        Text(message.createdAt, style: .time)
+                            .font(.caption2)
+                            .opacity(0.8)
+                        Image(systemName: "chevron.down")
+                            .font(.caption2.weight(.semibold))
+                            .rotationEffect(.degrees(isExpanded ? 180 : 0))
+                            .opacity(0.85)
+                    }
+                    .frame(height: 40)
+                    .padding(.trailing, 14)
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("Transcript")
+                .accessibilityValue(isExpanded ? "Shown" : "Hidden")
+                .accessibilityHint("Double tap to show or hide the transcript")
             }
             .foregroundStyle(Palette.onBubble)
-            .padding(.horizontal, 14)
-            .padding(.vertical, 10)
             .background(Palette.bubble, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
-        }
-        .buttonStyle(.plain)
-        .contextMenu {
-            Button(role: .destructive, action: onDelete) {
-                Label("Delete Memo", systemImage: "trash")
+            .contextMenu {
+                Button(role: .destructive, action: onDelete) {
+                    Label("Delete Memo", systemImage: "trash")
+                }
+            }
+
+            if isExpanded {
+                transcriptPanel
+                    .transition(.opacity.combined(with: .move(edge: .top)))
             }
         }
-        .accessibilityLabel(isPlaying ? "Playing voice memo" : "Voice memo")
-        .accessibilityValue("\(durationText(message.duration)), \(message.createdAt.formatted(date: .omitted, time: .shortened))")
-        .accessibilityHint(isPlaying ? "Double tap to stop" : "Double tap to play")
+    }
+
+    @ViewBuilder
+    private var transcriptPanel: some View {
+        Group {
+            if let transcript {
+                Text(transcript)
+                    .foregroundStyle(.primary)
+            } else if isTranscribing {
+                Text("Transcribing…")
+                    .foregroundStyle(.secondary)
+            } else {
+                Text("No transcript yet.")
+                    .foregroundStyle(.secondary)
+            }
+        }
+        .font(.subheadline)
+        .multilineTextAlignment(.leading)
+        .fixedSize(horizontal: false, vertical: true)
+        .padding(.horizontal, 12)
+        .padding(.vertical, 8)
+        .background(
+            Palette.bubble.opacity(0.14),
+            in: RoundedRectangle(cornerRadius: 14, style: .continuous)
+        )
     }
 }
 

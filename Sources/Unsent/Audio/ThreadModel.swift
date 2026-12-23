@@ -1,7 +1,10 @@
 import AVFoundation
 import Combine
 import Foundation
+import os
 import SwiftData
+
+private let transcriptionFailureLog = Logger(subsystem: "com.example.Unsent", category: "Transcription")
 
 /// Owns the audio session, the recorder and the player for a thread.
 /// When a recording finishes, a `Message` is inserted into SwiftData and the
@@ -11,6 +14,7 @@ final class ThreadModel: ObservableObject {
     @Published private(set) var isRecording = false
     @Published private(set) var recordingElapsed: TimeInterval = 0
     @Published private(set) var playingID: UUID?
+    @Published private(set) var transcribingIDs: Set<UUID> = []
     @Published var alertMessage: String?
 
     private let session = AVAudioSession.sharedInstance()
@@ -23,6 +27,9 @@ final class ThreadModel: ObservableObject {
 
     private var player: AVAudioPlayer?
     private var playbackTask: Task<Void, Never>?
+
+    private var transcriptionTasks: [UUID: Task<Void, Never>] = [:]
+    private var failedTranscriptions: Set<UUID> = []
 
     /// MPEG-4 AAC in an .m4a container: small files, play everywhere.
     private let recordingSettings: [String: Any] = [
@@ -126,8 +133,52 @@ final class ThreadModel: ObservableObject {
         context.insert(message)
         do {
             try context.save()
+            startTranscription(for: message, in: context)
         } catch {
             alertMessage = "The memo was recorded, but could not be saved to your library: \(error.localizedDescription)"
+        }
+    }
+
+    // MARK: - Transcription
+
+    func isTranscribing(_ message: Message) -> Bool {
+        transcribingIDs.contains(message.id)
+    }
+
+    /// Catches anything without a transcript: restored exports, memos saved
+    /// before this feature existed, or earlier failures.
+    func transcribeMissing(in messages: [Message], context: ModelContext) {
+        for message in messages where message.audioFileName != nil && message.transcript == nil {
+            startTranscription(for: message, in: context)
+        }
+    }
+
+    private func startTranscription(for message: Message, in context: ModelContext) {
+        let messageID = message.id
+        guard let fileName = message.audioFileName,
+              message.transcript == nil,
+              !transcribingIDs.contains(messageID),
+              !failedTranscriptions.contains(messageID),
+              transcriptionTasks[messageID] == nil else {
+            return
+        }
+
+        let url = AudioFiles.url(for: fileName)
+        transcribingIDs.insert(messageID)
+
+        transcriptionTasks[messageID] = Task { [weak self, weak message] in
+            do {
+                let text = try await TranscriptionService.transcribe(fileURL: url)
+                if let message {
+                    message.transcript = text
+                    try? context.save()
+                }
+            } catch {
+                self?.failedTranscriptions.insert(messageID)
+                transcriptionFailureLog.error("Transcription failed for \(messageID.uuidString, privacy: .public): \(String(describing: error), privacy: .public)")
+            }
+            self?.transcribingIDs.remove(messageID)
+            self?.transcriptionTasks[messageID] = nil
         }
     }
 
