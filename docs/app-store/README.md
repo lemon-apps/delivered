@@ -1,0 +1,138 @@
+# Shipping Delivered to the App Store
+
+Everything in this folder is ready to paste into App Store Connect. What's left needs your paid
+Apple Developer account and your login, so the checklist below splits "already done" from "your
+steps".
+
+## Already prepared
+
+| Item | Where |
+|---|---|
+| App name, subtitle, promo text, description, keywords | [`listing.md`](listing.md) |
+| App Review notes | [`review-notes.md`](review-notes.md) |
+| Privacy label answers (Data Not Collected), age rating, price, EU exclusion, export compliance | [`listing.md`](listing.md) |
+| Privacy policy (live) | https://lemon-apps.github.io/privacy/ |
+| Support page (live) | https://lemon-apps.github.io/support/ |
+| Site source (public repo) | https://github.com/lemon-apps/lemon-apps.github.io |
+| App icon (1024 px, no alpha; asset catalog) | `Sources/Delivered/Assets.xcassets/AppIcon.appiconset/` (source: `design/AppIcon.svg`) |
+| App Store screenshots, 6.9-inch iPhone, 1320×2868 | [`screenshots/`](screenshots/) |
+| Privacy manifest (`PrivacyInfo.xcprivacy`) | `Sources/Delivered/PrivacyInfo.xcprivacy` |
+| Bundle ID | `io.github.lemon-apps.delivered` |
+| Code repo (private) | https://github.com/lemon-apps/delivered |
+
+Screenshot set (in order):
+
+1. `01-conversations.png` — list with three people, photo/initials, previews, Search
+2. `02-thread-and-transcript.png` — voice memo + transcript + typed message
+3. `03-search.png` — search for “garden”
+4. `04-backup.png` — Settings: Export Everything / Restore from Export
+5. `05-recording.png` — recording state
+
+## Your steps
+
+### 1. Apple Developer Program and App Store Connect
+
+1. Enrol in the Apple Developer Program as an individual ($99/year) if you haven't already.
+2. Enrol in the **App Store Small Business Program** (15% commission):
+   https://developer.apple.com/app-store/small-business-program/
+3. In App Store Connect → **Users and Access → Integrations → Team Keys**, create a key with
+   the **App Manager** role. Save the `.p8` file somewhere private (for example
+   `~/.appstoreconnect/private_keys/`). Note the **Key ID** and **Issuer ID**.
+4. Make sure the Bundle ID `io.github.lemon-apps.delivered` exists. Either:
+   - create it in https://developer.apple.com/account/resources/identifiers → **Identifiers → +**
+     → App IDs → App, Bundle ID **Explicit**: `io.github.lemon-apps.delivered`; or
+   - run the upload command below once, which registers the bundle ID through the API.
+
+### 2. Build and upload from this Linux machine
+
+```bash
+cd ~/Projects/Delivered
+
+ASC_KEY_PATH=~/.appstoreconnect/private_keys/AuthKey_XXXXXXXXXX.p8 \
+ASC_ISSUER_ID=xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx \
+ASC_KEY_ID=XXXXXXXXXX \
+  ~/Projects/omarchy-apple-dev/ship.sh --upload
+```
+
+What `ship.sh` does:
+
+- builds the Release app for iOS, compiles the **AppIcon** set into `Assets.car`, hoists
+  `PrivacyInfo.xcprivacy` to the bundle root, stamps version/build info (`BUILD_NUMBER` defaults
+  to a UTC timestamp so each upload increases);
+- creates/reuses the **Apple Distribution** certificate, registers the bundle ID, makes the
+  **App Store provisioning profile**, signs inside-out with `rcodesign`;
+- validates the `.ipa` offline (bundle layout, icon, entitlements, hashes) — any `FAIL` stops it;
+- uploads to App Store Connect and prints Apple's processing result.
+
+Without any `ASC_*` variables it builds a **TEST-signed** `.ipa` that proves the pipeline but is
+rejected by Apple; useful for checking a build locally.
+
+> Apple's Xcode/SDK terms expect release builds on Apple hardware. If you would rather not ship
+> from Linux, the same repo can be archived in Xcode on a borrowed Mac (`xcodebuild` / Organizer)
+> — nothing in the project needs to change. Keep the Mac as the fallback if you want the most
+> conservative path.
+
+### 3. Create the app record
+
+In App Store Connect → **Apps → + → New App** (the API cannot do this step):
+
+- Platform: iOS
+- Name: **Delivered**
+- Primary language: English (U.S.)
+- Bundle ID: `io.github.lemon-apps.delivered`
+- SKU: `delivered-001`
+- User Access: Full Access
+
+Then, in the app's **App Information**:
+
+- Privacy Policy URL: `https://lemon-apps.github.io/privacy/`
+- Category: **Lifestyle** (primary)
+- Price: **$0.99** (choose your base price tier in Pricing and Availability)
+
+### 4. Fill in the version page
+
+From [`listing.md`](listing.md):
+
+- Subtitle, Promotional Text, Description, Keywords, Support URL, Marketing URL
+- Copyright: `2026 Delivered`
+- Screenshots: drag the five files from `screenshots/` into the **6.9-inch** iPhone slot
+- App Review Information → Notes: paste from [`review-notes.md`](review-notes.md)
+- App Privacy: **Data Not Collected** (answer "No, we do not collect data")
+- Age Rating: answer None to all → expected 4+
+- Export Compliance: **No** (standard iOS Data Protection only, no custom cryptography)
+- Availability: all countries **except the EU** (list of countries in `listing.md`)
+- Price: **$0.99**
+
+### 5. TestFlight
+
+1. Once the uploaded build finishes processing (status **VALID**), it appears in TestFlight.
+2. **Internal testing** (you and up to 100 team members): create an internal group, add yourself
+   (invite email arrives), install TestFlight on your iPhone and open the invite. Internal
+   testers must be users in App Store Connect → Users and Access (roles: Admin, App Manager,
+   Developer, or Marketing).
+3. **External testing** (friends who are not team members): create an external group, add their
+   email addresses or a public link. The first build sent to external testers needs a quick **Beta
+   App Review** (usually a day or less).
+4. Test the real-device things that only an iPhone can show: microphone feel, interruptions,
+   on-device transcription (SpeechAnalyzer), Face ID via the system's "Require Face ID".
+
+### 6. Submit
+
+1. On the version page choose the processed build under **Build**.
+2. **What's New in This Version**: `First release.`
+3. **Submit for Review**. Release option: **Manually release this version** (recommended).
+4. If approved, click **Release** in App Store Connect. The app usually appears on the App Store
+   within a few hours.
+
+## Known gaps before submitting
+
+- **Interruptions (Milestone 9)** is saved for later. Calls, Siri, locking and backgrounding while
+  recording are not yet handled specially; the app does not currently save a partial memo on
+  interruption. Decide whether to ship without it or finish Milestone 9 first.
+- **On-device transcription** compiles and is wired to SpeechAnalyzer, but the simulator cannot
+  run SpeechAnalyzer (`isAvailable == false`). Verify real transcription on a physical iPhone in
+  TestFlight before review and note it in review notes only if it works there.
+- **Open sourcing** is on hold. The code repo is private; when ready, the site repo link can be
+  added to the About section.
+- **"A year ago today"** and **in-app lock** are intentionally not in v1 (use iOS's long-press →
+  Require Face ID).

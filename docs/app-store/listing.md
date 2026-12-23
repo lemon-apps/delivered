@@ -1,0 +1,114 @@
+# App Store listing — Delivered
+
+Character limits are enforced by App Store Connect; counts below were checked.
+
+## Name (30)
+
+Delivered
+
+## Subtitle (30)
+
+Private voice memos to someone
+
+## Promotional text (170)
+
+A quiet place to talk things out. Send a voice memo or a message to someone you miss. No replies, no AI, no accounts — nothing ever leaves your iPhone.
+
+## Description (4000)
+
+Delivered is a private place to say the things you never got to say — or just talk through the day with someone you can’t text anymore.
+
+Open a thread with God, a parent who has passed, a friend who is no longer around, or anyone you carry with you. Send a voice memo or type a message. Nobody replies. That’s the point: no judgment, no AI, no noise.
+
+Maybe saying it out loud is enough. Maybe you want to believe it’s delivered.
+
+WHY DELIVERED IS DIFFERENT
+
+• No one replies. There are no fake contacts, no “not delivered” errors, and no read receipts.
+• Everything stays on your iPhone. No servers, no account, no analytics, no ads.
+• Your words are yours. Export all of your people, voice memos, transcripts, and messages to a plain zip whenever you like.
+
+WHAT YOU CAN DO
+
+• Talk: record voice memos with one tap, or type a message in the same thread.
+• Read: on supported devices, voice memos are transcribed on your iPhone — tap a memo to see what you said.
+• Find: search across your memos, transcripts, messages, names, and dates.
+• Keep people close: add a photo and a name, and pin the people you talk to most.
+• Back up: export everything as a readable file to Files, AirDrop, or your own backup. Restore it on a new phone.
+
+QUIET BY DESIGN
+
+• No accounts or sign-in
+• No servers, no analytics, no crash reporting, no third-party code
+• No subscriptions, no in-app purchases, no ads
+• Light and dark mode, Dynamic Type, VoiceOver
+
+Delivered is meant for reflection and remembrance. It is not a journaling app with prompts to chase, and not a social network — just a quiet thread to someone who matters.
+
+Requires iOS 26 or later.
+
+## Keywords (100)
+
+voice,memo,diary,grief,prayer,letter,journal,offline,private,transcribe,remember,quiet
+
+## Support URL
+
+https://lemon-apps.github.io/support/
+
+## Marketing URL (optional)
+
+https://lemon-apps.github.io/
+
+## Privacy Policy URL
+
+https://lemon-apps.github.io/privacy/
+
+## Copyright
+
+2026 Delivered
+
+## Version
+
+1.0.0
+
+## What’s New in This Version
+
+First release.
+
+## Category
+
+Primary: Lifestyle
+Secondary: none
+
+## Price
+
+$0.99 USD (base price; App Store generates other currencies)
+
+## Availability
+
+All countries and regions **except the European Union** (the EU Digital Services Act would require
+publishing a trader’s legal name, address, phone number and email on the EU storefront).
+
+Uncheck these EU countries in Pricing and Availability:
+
+Austria, Belgium, Bulgaria, Croatia, Cyprus, Czech Republic, Denmark, Estonia, Finland, France,
+Germany, Greece, Hungary, Ireland, Italy, Latvia, Lithuania, Luxembourg, Malta, Netherlands, Poland,
+Portugal, Romania, Slovakia, Slovenia, Spain, Sweden.
+
+## Age Rating
+
+Answer “None” to every content question. Expected rating: 4+.
+
+## App Privacy (privacy label)
+
+In App Store Connect → App Privacy:
+
+- Data Collection: **“No, we do not collect data from this app”** → label shows **Data Not Collected**
+- Tracking: **No**
+- No third-party SDKs, no advertising identifier, no analytics
+
+## Export Compliance
+
+Delivered implements no cryptography of its own and contains no networking code. Files are
+protected using iOS Data Protection (`completeUnlessOpen`). Answer **No** to “Does your app use
+encryption?” (standard iOS-provided encryption only).
