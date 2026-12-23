@@ -1,13 +1,13 @@
 import AVFoundation
 import Combine
 import Foundation
+import SwiftData
 
-/// Owns the voice memos on this one thread for now, plus the audio session,
-/// the recorder and the player. Milestone 3 will hand the memo list over to
-/// SwiftData; recording and playback stay here.
+/// Owns the audio session, the recorder and the player for a thread.
+/// When a recording finishes, a `Message` is inserted into SwiftData and the
+/// audio file stays in Documents/Memos.
 @MainActor
 final class ThreadModel: ObservableObject {
-    @Published private(set) var memos: [Memo] = []
     @Published private(set) var isRecording = false
     @Published private(set) var recordingElapsed: TimeInterval = 0
     @Published private(set) var playingID: UUID?
@@ -18,11 +18,13 @@ final class ThreadModel: ObservableObject {
     private var recorder: AVAudioRecorder?
     private var recordingURL: URL?
     private var recordingTask: Task<Void, Never>?
+    private var pendingContact: Contact?
+    private var pendingContext: ModelContext?
 
     private var player: AVAudioPlayer?
     private var playbackTask: Task<Void, Never>?
 
-    /// M4F = MPEG-4 AAC in an .m4a container: small files, plays everywhere.
+    /// MPEG-4 AAC in an .m4a container: small files, play everywhere.
     private let recordingSettings: [String: Any] = [
         AVFormatIDKey: Int(kAudioFormatMPEG4AAC),
         AVSampleRateKey: 44_100.0,
@@ -30,23 +32,18 @@ final class ThreadModel: ObservableObject {
         AVEncoderAudioQualityKey: AVAudioQuality.high.rawValue,
     ]
 
-    private var memosDirectory: URL {
-        FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
-            .appendingPathComponent("Memos", isDirectory: true)
-    }
-
     // MARK: - Recording
 
     /// Tap once to start, tap again to finish. The new memo appears in the thread.
-    func toggleRecording() async {
+    func toggleRecording(for contact: Contact, in context: ModelContext) async {
         if isRecording {
             stopRecording()
         } else {
-            await startRecording()
+            await startRecording(for: contact, in: context)
         }
     }
 
-    private func startRecording() async {
+    private func startRecording(for contact: Contact, in context: ModelContext) async {
         guard !isRecording else { return }
 
         guard await hasMicrophoneAccess() else {
@@ -57,13 +54,13 @@ final class ThreadModel: ObservableObject {
         stopPlayback()
 
         do {
-            try FileManager.default.createDirectory(at: memosDirectory, withIntermediateDirectories: true)
+            try AudioFiles.prepareDirectory()
 
             // Recording needs a session that both records and plays, out the speaker.
             try session.setCategory(.playAndRecord, mode: .default, options: [.defaultToSpeaker])
             try session.setActive(true)
 
-            let url = memosDirectory.appendingPathComponent("\(UUID().uuidString).m4a")
+            let url = AudioFiles.url(for: AudioFiles.newFileName())
             let recorder = try AVAudioRecorder(url: url, settings: recordingSettings)
             guard recorder.record() else {
                 alertMessage = "The recording could not start. Please try again."
@@ -72,6 +69,8 @@ final class ThreadModel: ObservableObject {
 
             self.recorder = recorder
             recordingURL = url
+            pendingContact = contact
+            pendingContext = context
             recordingElapsed = 0
             isRecording = true
 
@@ -104,13 +103,32 @@ final class ThreadModel: ObservableObject {
 
         try? session.setActive(false, options: .notifyOthersOnDeactivation)
 
+        let contact = pendingContact
+        let context = pendingContext
+        pendingContact = nil
+        pendingContext = nil
+
         // Ignore an accidental double-tap that produced a fraction of a second.
         guard duration >= 0.3, let url else {
             if let url { try? FileManager.default.removeItem(at: url) }
             return
         }
 
-        memos.append(Memo(url: url, duration: duration, createdAt: Date()))
+        AudioFiles.protect(url)
+
+        guard let contact, let context else { return }
+        let message = Message(
+            audioFileName: url.lastPathComponent,
+            duration: duration,
+            createdAt: Date(),
+            contact: contact
+        )
+        context.insert(message)
+        do {
+            try context.save()
+        } catch {
+            alertMessage = "The memo was recorded, but could not be saved to your library: \(error.localizedDescription)"
+        }
     }
 
     private func hasMicrophoneAccess() async -> Bool {
@@ -132,11 +150,11 @@ final class ThreadModel: ObservableObject {
 
     // MARK: - Playback
 
-    /// Tap a bubble to play it; tap again to stop.
-    func togglePlayback(_ memo: Memo) {
+    /// Tap a message to play its audio; tap again to stop.
+    func togglePlayback(id: UUID, url: URL) {
         guard !isRecording else { return }
 
-        if playingID == memo.id {
+        if playingID == id {
             stopPlayback()
             return
         }
@@ -147,12 +165,12 @@ final class ThreadModel: ObservableObject {
             try session.setCategory(.playback, mode: .default)
             try session.setActive(true)
 
-            let player = try AVAudioPlayer(contentsOf: memo.url)
+            let player = try AVAudioPlayer(contentsOf: url)
             player.prepareToPlay()
             player.play()
 
             self.player = player
-            playingID = memo.id
+            playingID = id
 
             playbackTask = Task { [weak self] in
                 while !Task.isCancelled {
@@ -167,6 +185,10 @@ final class ThreadModel: ObservableObject {
         } catch {
             alertMessage = "This memo could not be played: \(error.localizedDescription)"
         }
+    }
+
+    func isPlaying(_ message: Message) -> Bool {
+        playingID == message.id
     }
 
     private func stopPlayback() {

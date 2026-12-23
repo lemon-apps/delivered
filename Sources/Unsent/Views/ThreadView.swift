@@ -1,20 +1,35 @@
+import SwiftData
 import SwiftUI
 
-/// Milestone 2: one thread. Record a memo, see it as a bubble, tap to play.
+/// One thread: the conversation with a single contact.
+/// Messages come from SwiftData, so they survive closing and reopening the app.
 struct ThreadView: View {
+    let contact: Contact
+
+    @Environment(\.modelContext) private var context
     @StateObject private var model = ThreadModel()
+    @Query private var messages: [Message]
+
+    init(contact: Contact) {
+        self.contact = contact
+        let contactID = contact.id
+        _messages = Query(
+            filter: #Predicate<Message> { $0.contact?.id == contactID },
+            sort: [SortDescriptor(\Message.createdAt, order: .forward)]
+        )
+    }
 
     var body: some View {
         VStack(spacing: 0) {
             header
             Divider()
-            memoList
+            messageList
         }
         .background(Color(.systemBackground))
         .safeAreaInset(edge: .bottom, spacing: 0) {
             composer
         }
-        .alert("Microphone Unavailable", isPresented: showingAlert) {
+        .alert("Unsent", isPresented: showingAlert) {
             Button("OK", role: .cancel) { model.alertMessage = nil }
         } message: {
             Text(model.alertMessage ?? "")
@@ -36,37 +51,42 @@ struct ThreadView: View {
                 .fill(Color.secondary.opacity(0.18))
                 .frame(width: 58, height: 58)
                 .overlay {
-                    Text("S")
+                    Text(contact.initials)
                         .font(.title2.weight(.medium))
                         .foregroundStyle(.secondary)
                 }
-            Text("Someone")
+            Text(contact.name)
                 .font(.headline)
         }
         .frame(maxWidth: .infinity)
         .padding(.top, 4)
         .padding(.bottom, 10)
         .accessibilityElement(children: .combine)
-        .accessibilityLabel("Someone")
+        .accessibilityLabel(contact.name)
     }
 
     // MARK: - Bubbles
 
-    private var memoList: some View {
+    private var messageList: some View {
         ScrollViewReader { proxy in
             ScrollView {
-                if model.memos.isEmpty {
+                if messages.isEmpty {
                     emptyState
                 } else {
                     LazyVStack(alignment: .trailing, spacing: 10) {
-                        ForEach(model.memos) { memo in
-                            MemoBubble(
-                                memo: memo,
-                                isPlaying: model.playingID == memo.id
+                        ForEach(messages) { message in
+                            MessageBubble(
+                                message: message,
+                                isPlaying: model.isPlaying(message)
                             ) {
-                                model.togglePlayback(memo)
+                                if let fileName = message.audioFileName {
+                                    model.togglePlayback(
+                                        id: message.id,
+                                        url: AudioFiles.url(for: fileName)
+                                    )
+                                }
                             }
-                            .id(memo.id)
+                            .id(message.id)
                         }
                     }
                     .padding(.horizontal, 14)
@@ -74,8 +94,8 @@ struct ThreadView: View {
                 }
             }
             .scrollDismissesKeyboard(.interactively)
-            .onChange(of: model.memos.count) { _, _ in
-                guard let newest = model.memos.last else { return }
+            .onChange(of: messages.count) { _, _ in
+                guard let newest = messages.last else { return }
                 withAnimation(.easeOut(duration: 0.2)) {
                     proxy.scrollTo(newest.id, anchor: .bottom)
                 }
@@ -123,7 +143,7 @@ struct ThreadView: View {
             Spacer(minLength: 0)
 
             Button {
-                Task { await model.toggleRecording() }
+                Task { await model.toggleRecording(for: contact, in: context) }
             } label: {
                 ZStack {
                     Circle()
@@ -146,8 +166,8 @@ struct ThreadView: View {
 
 // MARK: - One bubble
 
-struct MemoBubble: View {
-    let memo: Memo
+struct MessageBubble: View {
+    let message: Message
     let isPlaying: Bool
     let onTap: () -> Void
 
@@ -157,9 +177,9 @@ struct MemoBubble: View {
                 Image(systemName: isPlaying ? "pause.fill" : "play.fill")
                     .font(.body.weight(.semibold))
                     .frame(width: 16)
-                Text(durationText(memo.duration))
+                Text(durationText(message.duration))
                     .font(.body.monospacedDigit())
-                Text(memo.createdAt, style: .time)
+                Text(message.createdAt, style: .time)
                     .font(.caption2)
                     .opacity(0.8)
             }
@@ -170,7 +190,7 @@ struct MemoBubble: View {
         }
         .buttonStyle(.plain)
         .accessibilityLabel(isPlaying ? "Playing voice memo" : "Voice memo")
-        .accessibilityValue("\(durationText(memo.duration)), \(memo.createdAt.formatted(date: .omitted, time: .shortened))")
+        .accessibilityValue("\(durationText(message.duration)), \(message.createdAt.formatted(date: .omitted, time: .shortened))")
         .accessibilityHint(isPlaying ? "Double tap to stop" : "Double tap to play")
     }
 }
