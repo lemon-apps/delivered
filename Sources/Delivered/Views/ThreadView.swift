@@ -429,7 +429,7 @@ struct ThreadView: View {
             Button {
                 Task { await model.toggleRecording(for: contact, in: context) }
             } label: {
-                VoiceMemoGlyph(color: Palette.bubble)
+                VoiceMemoGlyph(color: Color(.secondaryLabel))
                     .frame(width: 42, height: 42)
                     .contentShape(Circle())
             }
