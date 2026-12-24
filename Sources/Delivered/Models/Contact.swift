@@ -28,11 +28,21 @@ final class Contact {
 }
 
 extension Contact {
-    /// "Someone" -> "S", "Mary Ann" -> "MA".
-    var initials: String {
-        let words = name.split(separator: " ").prefix(2)
-        let letters = words.compactMap { $0.first }.map(String.init).joined()
+    private static let minorWords: Set<String> = [
+        "a", "an", "and", "at", "for", "in", "of", "on", "the", "to", "with",
+    ]
+
+    /// "Someone" -> "S", "Mary Ann" -> "MA", "Note to Self" -> "NS".
+    static func initials(for name: String) -> String {
+        let words = name.split(separator: " ").map(String.init)
+        let meaningful = words.filter { !minorWords.contains($0.lowercased()) }
+        let source = meaningful.isEmpty ? words : meaningful
+        let letters = source.prefix(2).compactMap { $0.first }.map(String.init).joined()
         return letters.isEmpty ? "?" : letters.uppercased()
+    }
+
+    var initials: String {
+        Contact.initials(for: name)
     }
 
     /// When this thread was last used; threads float to the top by this.

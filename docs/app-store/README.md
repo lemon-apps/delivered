@@ -23,7 +23,7 @@ steps".
 
 Screenshot set (in order):
 
-1. `01-conversations.png` — list with God, Dad, My Love 💙 and Universe (original light/star artwork, photo, initials), previews, floating glass search
+1. `01-conversations.png` — list with God, Dad, My Love 💙, Universe and Note to Self (original light/star artwork, photo, initials), previews, floating glass search
 2. `02-thread-and-transcript.png` — iMessage-blue bubbles, voice memo + transcript, typed message, photo; voice-memo bars inside the wide composer capsule
 3. `03-search.png` — search for “garden”
 4. `04-backup.png` — Settings: Export Everything / Restore from Export

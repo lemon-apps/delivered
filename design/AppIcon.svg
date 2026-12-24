@@ -14,11 +14,11 @@
   <rect width="1024" height="1024" fill="#FFFFFF"/>
 
   <!-- soft shadow beneath the blue bubble -->
-  <path d="M 312 252 H 712 A 160 160 0 0 1 872 412 V 716 A 56 56 0 0 1 816 772 H 312 A 160 160 0 0 1 152 612 V 412 A 160 160 0 0 1 312 252 Z"
+  <path d="M 312 212 H 712 A 160 160 0 0 1 872 372 V 756 A 56 56 0 0 1 816 812 H 312 A 160 160 0 0 1 152 652 V 372 A 160 160 0 0 1 312 212 Z"
         fill="#0A63D6" fill-opacity="0.22" filter="url(#soft)" transform="translate(0 20)"/>
 
   <!-- solid blue message bubble matching the app's bubble shape -->
-  <path d="M 312 252 H 712 A 160 160 0 0 1 872 412 V 716 A 56 56 0 0 1 816 772 H 312 A 160 160 0 0 1 152 612 V 412 A 160 160 0 0 1 312 252 Z"
+  <path d="M 312 212 H 712 A 160 160 0 0 1 872 372 V 756 A 56 56 0 0 1 816 812 H 312 A 160 160 0 0 1 152 652 V 372 A 160 160 0 0 1 312 212 Z"
         fill="url(#bubble)"/>
 
   <!-- five white voice-memo bars: middle longest, outside smallest -->
