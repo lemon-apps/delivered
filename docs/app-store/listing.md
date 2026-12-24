@@ -34,6 +34,7 @@ WHAT YOU CAN DO
 • Share: attach photos from your photo library, take a photo, or choose an image file.
 • Read: on supported devices, voice memos are transcribed on your iPhone — tap a memo to see what you said.
 • Find: search across your memos, transcripts, messages, names, and dates.
+• Gather: select memos and messages to copy their text and transcripts in order — ready to paste into another app — or delete them with a confirmation.
 • Keep people close: add a photo, or pick an emoji with a background color, and pin the people you talk to most.
 • Back up: export everything as a readable file to Files, AirDrop, or your own backup. Restore it on a new phone.
 

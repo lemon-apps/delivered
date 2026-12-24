@@ -28,6 +28,12 @@ struct ThreadView: View {
     @State private var showFileImporter = false
     @State private var showCamera = false
 
+    @State private var isSelecting = false
+    @State private var selectedMessageIDs: Set<UUID> = []
+    @State private var isConfirmingBulkDelete = false
+    @State private var toastMessage: String?
+    @State private var copyFeedbackTrigger = 0
+
     init(contact: Contact, focusMessageID: UUID? = nil) {
         self.contact = contact
         self.focusMessageID = focusMessageID
@@ -43,29 +49,71 @@ struct ThreadView: View {
             .background(DeliveredBackground())
             .navigationTitle(contact.name)
             .navigationBarTitleDisplayMode(.inline)
+            .navigationBarBackButtonHidden(isSelecting)
             .toolbar {
                 ToolbarItem(placement: .principal) {
-                    HStack(spacing: 8) {
-                        ContactAvatar(contact: contact, size: 30)
-                        Text(contact.name)
+                    if isSelecting {
+                        Text(selectionTitle)
                             .font(.headline)
                             .lineLimit(1)
+                    } else {
+                        HStack(spacing: 8) {
+                            ContactAvatar(contact: contact, size: 30)
+                            Text(contact.name)
+                                .font(.headline)
+                                .lineLimit(1)
+                        }
+                        .accessibilityElement(children: .combine)
+                        .accessibilityLabel(contact.name)
                     }
-                    .accessibilityElement(children: .combine)
-                    .accessibilityLabel(contact.name)
                 }
                 ToolbarItem(placement: .topBarTrailing) {
-                    Button {
-                        showingSettings = true
-                    } label: {
-                        Image(systemName: "ellipsis")
+                    if isSelecting {
+                        Button("Done") { exitSelection() }
+                            .fontWeight(.semibold)
+                    } else {
+                        Menu {
+                            Button {
+                                enterSelection()
+                            } label: {
+                                Label("Select Messages", systemImage: "checkmark.circle")
+                            }
+                            Button {
+                                showingSettings = true
+                            } label: {
+                                Label("Settings", systemImage: "gearshape")
+                            }
+                        } label: {
+                            Image(systemName: "ellipsis")
+                        }
+                        .accessibilityLabel("More")
                     }
-                    .accessibilityLabel("Settings")
                 }
             }
             .safeAreaInset(edge: .bottom, spacing: 0) {
-                composerArea
+                if isSelecting {
+                    selectionBar
+                        .transition(.move(edge: .bottom).combined(with: .opacity))
+                } else {
+                    composerArea
+                        .transition(.move(edge: .bottom).combined(with: .opacity))
+                }
             }
+            .animation(.snappy(duration: 0.28), value: isSelecting)
+            .overlay(alignment: .bottom) {
+                if let toastMessage {
+                    Label(toastMessage, systemImage: "checkmark.circle.fill")
+                        .font(.subheadline.weight(.semibold))
+                        .padding(.horizontal, 16)
+                        .padding(.vertical, 10)
+                        .glassEffect(.regular, in: .capsule)
+                        .padding(.bottom, 84)
+                        .transition(.move(edge: .bottom).combined(with: .opacity))
+                        .allowsHitTesting(false)
+                        .accessibilityHidden(true)
+                }
+            }
+            .sensoryFeedback(.success, trigger: copyFeedbackTrigger)
             .alert("Delivered", isPresented: showingAlert) {
                 Button("OK", role: .cancel) { model.alertMessage = nil }
             } message: {
@@ -150,15 +198,32 @@ struct ThreadView: View {
                 } else {
                     LazyVStack(alignment: .trailing, spacing: 10) {
                         ForEach(messages) { message in
-                            bubble(for: message)
-                                .id(message.id)
-                                .overlay {
-                                    if message.id == focusMessageID {
-                                        RoundedRectangle(cornerRadius: 22, style: .continuous)
-                                            .stroke(Palette.bubble.opacity(0.6), lineWidth: 2)
-                                    }
+                            let selected = selectedMessageIDs.contains(message.id)
+                            HStack(alignment: .top, spacing: 8) {
+                                if isSelecting {
+                                    selectionBadge(isSelected: selected)
+                                        .padding(.top, 4)
+                                        .transition(.scale.combined(with: .opacity))
                                 }
-                                .padding(3)
+                                Spacer(minLength: 0)
+                                bubble(for: message)
+                                    .allowsHitTesting(!isSelecting)
+                                    .overlay {
+                                        if !isSelecting, message.id == focusMessageID {
+                                            RoundedRectangle(cornerRadius: 22, style: .continuous)
+                                                .stroke(Palette.bubble.opacity(0.6), lineWidth: 2)
+                                        }
+                                    }
+                            }
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .contentShape(Rectangle())
+                            .onTapGesture {
+                                if isSelecting {
+                                    toggleSelection(message.id)
+                                }
+                            }
+                            .id(message.id)
+                            .padding(3)
                         }
                     }
                     .padding(.horizontal, 12)
@@ -540,6 +605,199 @@ struct ThreadView: View {
         .glassEffect(.regular, in: .capsule)
         .accessibilityAction(named: "Cancel recording") {
             model.cancelRecording()
+        }
+    }
+
+    // MARK: - Selecting, copying and deleting
+
+    private var selectedMessages: [Message] {
+        messages.filter { selectedMessageIDs.contains($0.id) }
+    }
+
+    private var allSelected: Bool {
+        !messages.isEmpty && selectedMessageIDs.count == messages.count
+    }
+
+    private var selectionTitle: String {
+        selectedMessageIDs.isEmpty ? "Select Messages" : "\(selectedMessageIDs.count) Selected"
+    }
+
+    private func selectionBadge(isSelected: Bool) -> some View {
+        ZStack {
+            Circle()
+                .fill(isSelected ? Palette.bubble : Color.clear)
+            if !isSelected {
+                Circle()
+                    .strokeBorder(Color.secondary.opacity(0.55), lineWidth: 1.5)
+            }
+            if isSelected {
+                Image(systemName: "checkmark")
+                    .font(.system(size: 12, weight: .bold))
+                    .foregroundStyle(.white)
+            }
+        }
+        .frame(width: 24, height: 24)
+        .accessibilityHidden(true)
+    }
+
+    private func enterSelection() {
+        composerFocused = false
+        model.stopPlayback()
+        pendingDelete = nil
+        withAnimation(.snappy(duration: 0.28)) {
+            selectedMessageIDs.removeAll()
+            isSelecting = true
+        }
+    }
+
+    private func exitSelection() {
+        withAnimation(.snappy(duration: 0.28)) {
+            selectedMessageIDs.removeAll()
+            isSelecting = false
+        }
+    }
+
+    private func toggleSelection(_ id: UUID) {
+        if selectedMessageIDs.contains(id) {
+            selectedMessageIDs.remove(id)
+        } else {
+            selectedMessageIDs.insert(id)
+        }
+    }
+
+    private func toggleSelectAll() {
+        if allSelected {
+            selectedMessageIDs.removeAll()
+        } else {
+            selectedMessageIDs = Set(messages.map(\.id))
+        }
+    }
+
+    private func copySelected() {
+        let selected = selectedMessages
+        guard !selected.isEmpty else { return }
+        let parts = selected.compactMap(copyText(for:))
+        guard !parts.isEmpty else { return }
+
+        UIPasteboard.general.string = parts.joined(separator: "\n")
+        copyFeedbackTrigger += 1
+        let confirmation = parts.count == 1 ? "Copied 1 item" : "Copied \(parts.count) items"
+        UIAccessibility.post(notification: .announcement, argument: confirmation)
+        showToast(confirmation)
+    }
+
+    /// Text for a message when copying: typed text, or a voice memo's
+    /// transcript. A memo without a transcript gets a short placeholder so
+    /// the order and meaning of the selection stay clear.
+    private func copyText(for message: Message) -> String? {
+        if let text = message.text?.trimmingCharacters(in: .whitespacesAndNewlines),
+           !text.isEmpty {
+            return text
+        }
+        if let transcript = message.transcript?.trimmingCharacters(in: .whitespacesAndNewlines),
+           !transcript.isEmpty {
+            return transcript
+        }
+        if message.imageFileName != nil {
+            return message.isGIF ? "[GIF]" : "[Photo]"
+        }
+        if message.audioFileName != nil {
+            let label = message.wasInterrupted ? "Interrupted voice memo" : "Voice memo"
+            return "[\(label) · \(durationText(message.duration)) — no transcript]"
+        }
+        return nil
+    }
+
+    private func showToast(_ text: String) {
+        withAnimation(.snappy(duration: 0.25)) {
+            toastMessage = text
+        }
+        Task { @MainActor in
+            try? await Task.sleep(for: .seconds(1.8))
+            if toastMessage == text {
+                withAnimation(.snappy(duration: 0.25)) {
+                    toastMessage = nil
+                }
+            }
+        }
+    }
+
+    private func deleteSelected() {
+        let selected = selectedMessages
+        for message in selected {
+            if model.isActive(message) {
+                model.stopPlayback()
+            }
+            Library.delete(message: message, in: context)
+        }
+        exitSelection()
+    }
+
+    private var selectionBar: some View {
+        GlassEffectContainer(spacing: 10) {
+            HStack(spacing: 10) {
+                Button {
+                    toggleSelectAll()
+                } label: {
+                    Text(allSelected ? "Deselect All" : "Select All")
+                        .font(.subheadline.weight(.semibold))
+                        .padding(.horizontal, 14)
+                        .frame(height: 42)
+                        .contentShape(Capsule())
+                }
+                .buttonStyle(.plain)
+                .glassEffect(.regular.interactive(), in: .capsule)
+                .accessibilityLabel(allSelected ? "Deselect all messages" : "Select all messages")
+
+                Spacer(minLength: 0)
+
+                Button {
+                    copySelected()
+                } label: {
+                    Label(
+                        selectedMessageIDs.isEmpty ? "Copy" : "Copy \(selectedMessageIDs.count)",
+                        systemImage: "doc.on.doc"
+                    )
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(.white)
+                    .padding(.horizontal, 14)
+                    .frame(height: 42)
+                    .contentShape(Capsule())
+                }
+                .buttonStyle(.plain)
+                .glassEffect(.regular.tint(Palette.bubble).interactive(), in: .capsule)
+                .disabled(selectedMessageIDs.isEmpty)
+                .opacity(selectedMessageIDs.isEmpty ? 0.45 : 1)
+                .accessibilityLabel("Copy selected messages in order")
+
+                Button {
+                    isConfirmingBulkDelete = true
+                } label: {
+                    Label("Delete", systemImage: "trash")
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundStyle(.white)
+                        .padding(.horizontal, 14)
+                        .frame(height: 42)
+                        .contentShape(Capsule())
+                }
+                .buttonStyle(.plain)
+                .glassEffect(.regular.tint(.red).interactive(), in: .capsule)
+                .disabled(selectedMessageIDs.isEmpty)
+                .opacity(selectedMessageIDs.isEmpty ? 0.45 : 1)
+                .accessibilityLabel("Delete selected messages")
+            }
+        }
+        .padding(.horizontal, 12)
+        .padding(.top, 8)
+        .padding(.bottom, 6)
+        .alert(
+            "Delete \(selectedMessageIDs.count) Selected \(selectedMessageIDs.count == 1 ? "Message" : "Messages")?",
+            isPresented: $isConfirmingBulkDelete
+        ) {
+            Button("Delete", role: .destructive) { deleteSelected() }
+            Button("Cancel", role: .cancel) {}
+        } message: {
+            Text("This removes the selected recordings, transcripts, photos, and messages. This can’t be undone.")
         }
     }
 

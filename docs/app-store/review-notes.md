@@ -32,14 +32,18 @@ How to test:
 6. Tapping the gray voice-memo bars inside the message field starts recording; a live waveform,
    timer, cancel (×) and red stop button appear inside the same capsule. Cancel discards; stop
    saves. Calls/Siri/locking/backgrounding stop and save a partial memo labeled “Interrupted”.
-7. Tap ⋯ (top right) → Export Everything to create a zip backup via the system share sheet
-   (includes audio, transcripts, messages, photos and GIFs); Restore from Export brings it back.
-   The Settings sheet also links to Support and Privacy Policy (opens Safari).
+7. Tap ⋯ (top right) → Settings → Export Everything to create a zip backup via the system share
+   sheet (includes audio, transcripts, messages, photos and avatars); Restore from Export brings
+   it back. The Settings sheet also links to Support and Privacy Policy (opens Safari).
 8. Search at the top of the main screen finds words in transcripts, typed messages, names, and
    dates (for example “December 23”).
 9. Long-press a person or a bubble to see delete and pin options. Deletions ask for confirmation.
    Swipe left on a person to Pin (orange) or Delete (red); a full swipe goes to Delete with
    confirmation.
+10. Tap ⋯ → Select Messages to enter selection mode. Tap messages to tick them, then Copy puts
+    their typed text and transcripts on the clipboard in chronological order, one per line
+    (voice memos without a transcript copy a short placeholder); Delete asks for confirmation
+    before removing the selected items. Select All / Deselect All and Done are in the bar.
 
 There is no server-side content, no user-generated content shared with others, and no way to
 contact or message other users. Photos, GIFs, microphone audio and camera captures are processed

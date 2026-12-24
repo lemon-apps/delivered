@@ -1,63 +1,131 @@
-# Delivered
+<p align="center">
+  <img src="design/AppIcon-1024.png" width="132" height="132" alt="Delivered app icon — a blue speech bubble with five white voice bars on white">
+</p>
 
-A private place to say things to someone who isn't replying. Voice memos, typed messages, and
-photos to someone you carry with you — God, a parent who has passed, a friend who is gone. No
-replies, no AI, no accounts. Everything stays on your iPhone.
+<h1 align="center">Delivered</h1>
 
-This repository is currently private while the app is prepared for release.
+<p align="center">
+  <strong>Message beyond.</strong><br>
+  A private place to say things to someone who isn’t replying.
+</p>
 
-## Requirements
+<p align="center">
+  <img alt="iPhone · iOS 26+" src="https://img.shields.io/badge/iPhone-iOS%2026%2B-0A84FF?style=flat-square">
+  <img alt="SwiftUI and SwiftData" src="https://img.shields.io/badge/SwiftUI%20%2B%20SwiftData-native-0A84FF?style=flat-square">
+  <img alt="On-device transcription" src="https://img.shields.io/badge/transcription-on--device-111827?style=flat-square">
+  <img alt="Data Not Collected" src="https://img.shields.io/badge/data-not%20collected-111827?style=flat-square">
+  <img alt="One-time $0.99" src="https://img.shields.io/badge/App%20Store-%240.99-0A84FF?style=flat-square">
+</p>
 
-- Linux (x86_64) with the toolchain from [omarchy-apple-dev](https://github.com/joshuaswarren/omarchy-apple-dev)
-  installed: Swift 6.4, xtool, the iOS SDK, and a Darwin/Xcode toolchain
-- An iPhone, or the [x86Sim](https://github.com/x86sim/x86sim) simulator (used during development)
+<p align="center">
+  <a href="https://lemon-apps.github.io/"><strong>Website</strong></a> ·
+  <a href="https://lemon-apps.github.io/privacy/"><strong>Privacy Policy</strong></a> ·
+  <a href="https://lemon-apps.github.io/support/"><strong>Support</strong></a>
+</p>
 
-## Build and run on the simulator
+---
+
+<p align="center">
+  <img src="docs/app-store/screenshots/01-conversations.png" width="170" alt="Conversation list with God, Dad, My Love, Universe and Note to Self">
+  <img src="docs/app-store/screenshots/02-thread-and-transcript.png" width="170" alt="Thread with a voice memo waveform, transcript, typed message and photo">
+  <img src="docs/app-store/screenshots/03-search.png" width="170" alt="Search across transcripts, messages and dates">
+  <img src="docs/app-store/screenshots/04-backup.png" width="170" alt="Settings with export, restore, support and privacy links">
+  <img src="docs/app-store/screenshots/05-recording.png" width="170" alt="Recording in dark mode with a live waveform">
+</p>
+
+## A quiet thread to someone who matters
+
+Open a thread with God, a parent who has passed, a friend who is no longer around, or anyone you carry with you. Record a voice memo, type a message, or share a photo. Nobody replies — that’s the point: no judgment, no AI, no noise.
+
+Delivered feels at home on iPhone: Liquid Glass chrome, iMessage-blue bubbles, a floating composer, the native keyboard, and a five-bar voice memo mark shared with the app icon.
+
+## What you can do
+
+| | |
+|---|---|
+| **Talk** | Record voice memos with one tap, or type in the same thread. Voice memos show a live waveform while recording and a scrubbable waveform with progress during playback. |
+| **Read** | On supported devices, voice memos are transcribed on your iPhone — tap the chevron to reveal the transcript. |
+| **Find** | Search across memos, transcripts, messages, names and dates. |
+| **Share** | Attach photos from your library, take a photo, or choose an image file. Tap a photo to open a full-screen viewer with pinch and double-tap zoom. |
+| **Gather** | Select messages to **Copy** their text and transcripts in order — oldest to newest, separated by line breaks — ready to paste into another app. Delete selected items with a confirmation first. |
+| **Make it yours** | Add a photo, or choose an **emoji with a background color** for a contact avatar, just like Contacts. Initials are the fallback. |
+| **Back up** | Export everything as a readable zip to Files, AirDrop, or your own backup — audio, transcripts, messages, photos, people and avatars. Restore it on a new iPhone. |
+| **Keep close** | Pin the people you talk to most. Pin is warm amber, delete is red, and a full swipe goes to delete with confirmation. |
+
+## Select. Copy. Paste.
+
+<p align="center">
+  <img src="docs/feature-screenshots/selection-copy.png" width="300" alt="Selection mode with blue checkmarks, Copy and Delete buttons">
+</p>
+
+Open **⋯ → Select Messages** and tick the memos and messages you want. **Copy** puts their typed text and transcripts on the clipboard in chronological order, one per line — ready to paste straight into an agent or another app. Voice memos without a transcript copy a short placeholder so the order stays clear. **Delete** asks for confirmation before removing anything; full swipe and long-press deletes confirm too.
+
+## Private by design
+
+- **No accounts, no sign-in.**
+- **No servers, no analytics, no crash reporting, no third-party SDKs.**
+- **No subscriptions, no in-app purchases, no ads.**
+- **On-device transcription** with Apple’s SpeechAnalyzer framework.
+- Voice memos, transcripts, messages, photos, avatars and contact artwork stay in the app’s private sandbox; audio and images are protected with iOS Data Protection.
+- Light and dark mode, Dynamic Type, VoiceOver, and native iOS 26 Liquid Glass.
+
+The App Store privacy label is **Data Not Collected**. Standard iOS device backups include app data only if you enable them in iOS; Delivered itself contains no networking code. The Settings sheet links to Support and Privacy Policy, which open in Safari only when you tap them.
+
+## App Store preview
+
+<p align="center">
+  <img src="docs/app-store/preview/app-store-gallery.png" width="840" alt="Delivered App Store preview: icon, listing copy, and all five screenshots">
+</p>
+
+More: [App Store preview mockups](docs/app-store/preview/) · [listing copy](docs/app-store/listing.md) · [App Review notes](docs/app-store/review-notes.md)
+
+## Building from source
+
+<details>
+<summary><strong>Linux build, simulator and device install</strong></summary>
+
+**Requirements:** Linux (x86_64) with the [omarchy-apple-dev](https://github.com/joshuaswarren/omarchy-apple-dev) toolchain (Swift 6.4, xtool, iOS SDK) and an [x86Sim](https://github.com/x86sim/x86sim) simulator or an iPhone.
 
 ```bash
+# Simulator build
 xtool dev build --triple arm64-apple-ios-simulator
-# then, with an x86Sim phone booted named "main":
 x86sim --phone main install xtool/Delivered.app
 x86sim --phone main launch io.github.lemon-apps.delivered
+
+# Device build + install (iPhone connected over USB, Developer Mode on)
+~/Projects/omarchy-apple-dev/device-run.sh
 ```
 
-## Build for a device
+App Store build and upload steps are in [docs/app-store/README.md](docs/app-store/README.md).
 
-```bash
-xtool dev build --triple arm64-apple-ios
-```
+</details>
 
-Or use `~/Projects/omarchy-apple-dev/device-run.sh` for install + debugger.
-
-## App Store build
-
-See [docs/app-store/README.md](docs/app-store/README.md).
-
-## Project layout
+<details>
+<summary><strong>Project layout</strong></summary>
 
 ```
 Sources/Delivered/
   DeliveredApp.swift          app entry point
-  Theme.swift                 blue palette, bubble shape, tinted background
-  Models/                     SwiftData models: Contact, Message (text, voice, photo/GIF)
-  Audio/                      AudioFiles, ThreadModel (record, playback, waveform, interruptions), RecordingJournal/Recovery
+  Theme.swift                 palette, bubble shape, tinted background
+  Models/                     SwiftData models: Contact, Message
+  Audio/                      AudioFiles, ThreadModel, RecordingJournal, RecordingRecovery
   Transcription/              on-device SpeechAnalyzer transcription
   Search/                     SearchIndex
-  Data/                       Library (deletes), ContactPhoto, ImageFiles (photo/GIF storage + decode)
-  Backup/                     zip export/restore and manifest format (v2 adds images/)
-  Views/                      conversation list, thread, composer, bubbles, waveform, photo viewer, avatar editor, camera, settings
-  Assets.xcassets/            AppIcon (compiled by actool)
-  PrivacyInfo.xcprivacy       privacy manifest
-Info.plist                    microphone + camera purpose strings
-xtool.yml                     bundle ID + Info.plist path
-design/                       icon source (AppIcon.svg, 1024 PNG)
-docs/screenshots/             milestone screenshots
-docs/app-store/               listing, review notes, screenshots, submission checklist
+  Data/                       Library, ContactPhoto, ImageFiles
+  Backup/                     zip export/restore and manifest format (v2)
+  Views/                      list, thread, composer, bubbles, waveform, photo viewer,
+                              avatar editor, settings
+design/                       app icon source (SVG + 1024 PNG)
+docs/app-store/screenshots/   five 6.9-inch App Store screenshots (1320 x 2868)
+docs/app-store/preview/       App Store product page and gallery mockups
+docs/app-store/demo-assets/   original CC0 demo artwork
 ```
 
-## Privacy
+</details>
 
-Delivered has no networking code, no accounts, no analytics, no ads, and no third-party
-dependencies. Voice memos, transcripts, messages, photos and GIFs live in the app's sandbox on
-the device. Photos/GIFs are picked through the system photo/file pickers; the camera is only used
-when you choose Take Photo.
+---
+
+<p align="center">
+  <sub>Delivered for iPhone · iOS 26 or later · <a href="https://lemon-apps.github.io/privacy/">Privacy</a> · <a href="https://lemon-apps.github.io/support/">Support</a><br>
+  Preparing for App Store release; source is private for now.</sub>
+</p>
