@@ -45,7 +45,7 @@ Sources/Delivered/
   Search/                     SearchIndex
   Data/                       Library (deletes), ContactPhoto, ImageFiles (photo/GIF storage + decode)
   Backup/                     zip export/restore and manifest format (v2 adds images/)
-  Views/                      conversation list, thread, composer, bubbles, waveform, photo viewer, camera, settings
+  Views/                      conversation list, thread, composer, bubbles, waveform, photo viewer, avatar editor, camera, settings
   Assets.xcassets/            AppIcon (compiled by actool)
   PrivacyInfo.xcprivacy       privacy manifest
 Info.plist                    microphone + camera purpose strings

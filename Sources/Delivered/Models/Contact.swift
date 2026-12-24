@@ -11,16 +11,29 @@ final class Contact {
     var id: UUID = UUID()
     var name: String = ""
     @Attribute(.externalStorage) var photoData: Data?
+    /// An emoji avatar shown on a coloured circle (photoData stays nil when set).
+    var avatarEmoji: String?
+    /// Which `AvatarPalette` colour sits behind `avatarEmoji`.
+    var avatarColorID: String?
     var isPinned: Bool = false
     var createdAt: Date = Date()
 
     @Relationship(inverse: \Message.contact)
     var messages: [Message]? = []
 
-    init(name: String, photoData: Data? = nil, isPinned: Bool = false, createdAt: Date = Date()) {
+    init(
+        name: String,
+        photoData: Data? = nil,
+        avatarEmoji: String? = nil,
+        avatarColorID: String? = nil,
+        isPinned: Bool = false,
+        createdAt: Date = Date()
+    ) {
         self.id = UUID()
         self.name = name
         self.photoData = photoData
+        self.avatarEmoji = avatarEmoji
+        self.avatarColorID = avatarColorID
         self.isPinned = isPinned
         self.createdAt = createdAt
         self.messages = []

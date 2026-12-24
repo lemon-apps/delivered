@@ -16,6 +16,9 @@ struct BackupContact: Codable {
     var createdAt: String
     /// e.g. "photos/<id>.jpg", or nil when there is no photo.
     var photo: String?
+    /// An emoji avatar and its background colour id (Contacts-style avatar).
+    var emoji: String?
+    var emojiColor: String?
     var messages: [BackupMessage]
 }
 
@@ -69,6 +72,11 @@ enum MarkdownIndex {
             lines.append("")
             if let photo = contact.photo {
                 lines.append("Photo: `\(photo)`")
+                lines.append("")
+            }
+            if let emoji = contact.emoji, !emoji.isEmpty {
+                let color = contact.emojiColor.map { " on \($0)" } ?? ""
+                lines.append("Emoji avatar: \(emoji)\(color)")
                 lines.append("")
             }
             if contact.messages.isEmpty {

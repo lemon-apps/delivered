@@ -3,18 +3,20 @@ import SwiftData
 import SwiftUI
 import UIKit
 
-/// Create a person (contact == nil) or edit one: just a name and an optional photo.
+/// Create a person (contact == nil) or edit one: a name and an optional
+/// avatar — a photo, or an emoji on a coloured background.
 struct ContactEditorView: View {
     @Environment(\.modelContext) private var context
     @Environment(\.dismiss) private var dismiss
-    @Environment(\.colorScheme) private var colorScheme
 
     let contact: Contact?
     var onCreated: ((Contact) -> Void)?
 
     @State private var name: String
     @State private var photoData: Data?
-    @State private var photoItem: PhotosPickerItem?
+    @State private var avatarEmoji: String?
+    @State private var avatarColorID: String?
+    @State private var showingAvatarEditor = false
     @State private var isConfirmingDelete = false
     @State private var errorMessage: String?
 
@@ -23,27 +25,49 @@ struct ContactEditorView: View {
         self.onCreated = onCreated
         _name = State(initialValue: contact?.name ?? "")
         _photoData = State(initialValue: contact?.photoData)
+        _avatarEmoji = State(initialValue: contact?.avatarEmoji)
+        _avatarColorID = State(initialValue: contact?.avatarColorID)
     }
 
     var body: some View {
         NavigationStack {
             Form {
                 Section {
-                    let photoButtonTitle = photoData == nil ? "Add Photo" : "Change Photo"
                     VStack(spacing: 12) {
-                        avatarPreview
+                        Button {
+                            showingAvatarEditor = true
+                        } label: {
+                            AvatarCircle(
+                                name: trimmedName.isEmpty ? "Someone" : trimmedName,
+                                photoData: photoData,
+                                emoji: avatarEmoji,
+                                colorID: avatarColorID,
+                                size: 104
+                            )
+                            .overlay(alignment: .bottomTrailing) {
+                                Image(systemName: "pencil")
+                                    .font(.system(size: 12, weight: .bold))
+                                    .foregroundStyle(.white)
+                                    .frame(width: 28, height: 28)
+                                    .background(Palette.bubble, in: Circle())
+                                    .overlay {
+                                        Circle().strokeBorder(.white.opacity(0.5), lineWidth: 1)
+                                    }
+                                    .shadow(color: .black.opacity(0.2), radius: 3, y: 1)
+                                    .offset(x: 2, y: 2)
+                            }
+                            .shadow(color: .black.opacity(0.14), radius: 10, y: 4)
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityLabel(avatarAccessibilityLabel)
+                        .accessibilityHint("Opens photo, emoji, and initials options")
 
-                        PhotosPicker(selection: $photoItem, matching: .images) {
-                            Label(photoButtonTitle, systemImage: "photo")
+                        Button {
+                            showingAvatarEditor = true
+                        } label: {
+                            Label(avatarButtonTitle, systemImage: "person.crop.circle")
                         }
                         .buttonStyle(.glass)
-
-                        if photoData != nil {
-                            Button("Remove Photo", role: .destructive) {
-                                photoData = nil
-                            }
-                            .font(.subheadline)
-                        }
 
                         if let errorMessage {
                             Text(errorMessage)
@@ -55,7 +79,7 @@ struct ContactEditorView: View {
                     .frame(maxWidth: .infinity)
                     .padding(.vertical, 8)
                 } footer: {
-                    Text("Photo is optional. Without one, their initials are shown.")
+                    Text("Use a photo, or pick an emoji with a background color. Without either, initials are shown.")
                 }
 
                 Section("Name") {
@@ -86,8 +110,13 @@ struct ContactEditorView: View {
                         .disabled(trimmedName.isEmpty)
                 }
             }
-            .onChange(of: photoItem) { _, newItem in
-                loadPhoto(newItem)
+            .sheet(isPresented: $showingAvatarEditor) {
+                AvatarEditorView(
+                    name: trimmedName.isEmpty ? "Someone" : trimmedName,
+                    photoData: $photoData,
+                    emoji: $avatarEmoji,
+                    colorID: $avatarColorID
+                )
             }
             .alert(
                 "Delete “\(contact?.name ?? "")”?",
@@ -105,71 +134,39 @@ struct ContactEditorView: View {
         name.trimmingCharacters(in: .whitespacesAndNewlines)
     }
 
-    private var previewInitials: String {
-        Contact.initials(for: trimmedName)
+    private var hasAvatar: Bool {
+        (avatarEmoji?.isEmpty == false) || photoData != nil
     }
 
-    @ViewBuilder
-    private var avatarPreview: some View {
-        if let photoData, let image = UIImage(data: photoData) {
-            Image(uiImage: image)
-                .resizable()
-                .scaledToFill()
-                .frame(width: 96, height: 96)
-                .clipShape(Circle())
-                .overlay {
-                    Circle().strokeBorder(.white.opacity(0.4), lineWidth: 1)
-                }
-                .shadow(color: .black.opacity(0.14), radius: 10, y: 4)
-                .accessibilityLabel("Photo preview")
-        } else {
-            Circle()
-                .fill(
-                    LinearGradient(
-                        colors: [
-                            Palette.bubble.opacity(colorScheme == .dark ? 0.34 : 0.22),
-                            Palette.sky.opacity(colorScheme == .dark ? 0.18 : 0.14),
-                        ],
-                        startPoint: .topLeading,
-                        endPoint: .bottomTrailing
-                    )
-                )
-                .frame(width: 96, height: 96)
-                .overlay {
-                    Text(previewInitials)
-                        .font(.title.weight(.semibold))
-                        .foregroundStyle(colorScheme == .dark ? Palette.sky : Palette.bubbleDeep)
-                }
-                .overlay {
-                    Circle().strokeBorder(.white.opacity(0.32), lineWidth: 0.7)
-                }
-                .accessibilityHidden(true)
-        }
+    private var avatarButtonTitle: String {
+        hasAvatar ? "Edit Avatar" : "Add Photo or Emoji"
     }
 
-    private func loadPhoto(_ item: PhotosPickerItem?) {
-        guard let item else { return }
-        Task { @MainActor in
-            do {
-                if let data = try await item.loadTransferable(type: Data.self),
-                   let processed = ContactPhoto.process(data) {
-                    photoData = processed
-                    errorMessage = nil
-                } else {
-                    errorMessage = "That photo couldn’t be loaded. Try another one."
-                }
-            } catch {
-                errorMessage = "That photo couldn’t be loaded. Try another one."
-            }
+    private var avatarAccessibilityLabel: String {
+        if let avatarEmoji, !avatarEmoji.isEmpty {
+            let colorName = AvatarPalette.option(for: avatarColorID).name.lowercased()
+            return "Emoji avatar \(avatarEmoji) on \(colorName) background"
         }
+        if photoData != nil {
+            return "Photo avatar"
+        }
+        return "Initials avatar"
     }
 
     private func save() {
         guard !trimmedName.isEmpty else { return }
+        let finalEmoji = avatarEmoji.flatMap { value -> String? in
+            let cleaned = AvatarPalette.sanitizedEmoji(value)
+            return cleaned.isEmpty ? nil : cleaned
+        }
+        let finalColorID = finalEmoji == nil ? nil : AvatarPalette.option(for: avatarColorID).id
+        let finalPhoto = finalEmoji == nil ? photoData : nil
 
         if let contact {
             contact.name = trimmedName
-            contact.photoData = photoData
+            contact.photoData = finalPhoto
+            contact.avatarEmoji = finalEmoji
+            contact.avatarColorID = finalColorID
             do {
                 try context.save()
             } catch {
@@ -178,7 +175,12 @@ struct ContactEditorView: View {
             }
             dismiss()
         } else {
-            let created = Contact(name: trimmedName, photoData: photoData)
+            let created = Contact(
+                name: trimmedName,
+                photoData: finalPhoto,
+                avatarEmoji: finalEmoji,
+                avatarColorID: finalColorID
+            )
             context.insert(created)
             do {
                 try context.save()

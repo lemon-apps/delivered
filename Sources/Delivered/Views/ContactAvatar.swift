@@ -1,16 +1,29 @@
 import SwiftUI
 import UIKit
 
-/// A contact's photo, or their initials when there is no photo.
-struct ContactAvatar: View {
-    let contact: Contact
+/// The visual avatar for a person: emoji on a chosen colour, a photo, or
+/// initials when neither is set.
+struct AvatarCircle: View {
+    let name: String
+    var photoData: Data?
+    var emoji: String?
+    var colorID: String?
     var size: CGFloat = 52
 
     @Environment(\.colorScheme) private var colorScheme
 
     var body: some View {
         Group {
-            if let data = contact.photoData, let image = UIImage(data: data) {
+            if let emoji, !emoji.isEmpty {
+                Circle()
+                    .fill(AvatarPalette.color(for: colorID).gradient)
+                    .overlay {
+                        Text(emoji)
+                            .font(.system(size: size * 0.54))
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.5)
+                    }
+            } else if let photoData, let image = UIImage(data: photoData) {
                 Image(uiImage: image)
                     .resizable()
                     .scaledToFill()
@@ -27,7 +40,7 @@ struct ContactAvatar: View {
                         )
                     )
                     .overlay {
-                        Text(contact.initials)
+                        Text(Contact.initials(for: name))
                             .font(.system(size: size * 0.38, weight: .semibold))
                             .foregroundStyle(
                                 colorScheme == .dark ? Palette.sky : Palette.bubbleDeep
@@ -39,8 +52,24 @@ struct ContactAvatar: View {
         .clipShape(Circle())
         .overlay {
             Circle()
-                .strokeBorder(.white.opacity(0.32), lineWidth: 0.7)
+                .strokeBorder(.white.opacity(0.32), lineWidth: size < 40 ? 0.6 : 0.7)
         }
+    }
+}
+
+/// A contact's avatar in the conversation list, thread header and search.
+struct ContactAvatar: View {
+    let contact: Contact
+    var size: CGFloat = 52
+
+    var body: some View {
+        AvatarCircle(
+            name: contact.name,
+            photoData: contact.photoData,
+            emoji: contact.avatarEmoji,
+            colorID: contact.avatarColorID,
+            size: size
+        )
         .accessibilityHidden(true)
     }
 }

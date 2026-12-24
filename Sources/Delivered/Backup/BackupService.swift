@@ -137,6 +137,8 @@ enum BackupService {
                 isPinned: contact.isPinned,
                 createdAt: isoString(from: contact.createdAt),
                 photo: photoPath,
+                emoji: contact.avatarEmoji,
+                emojiColor: contact.avatarEmoji == nil ? nil : contact.avatarColorID,
                 messages: exportedMessages
             ))
         }
@@ -217,14 +219,23 @@ enum BackupService {
             if let existing = contactsByID[contactID] {
                 contact = existing
             } else {
+                let cleanedEmoji = AvatarPalette.sanitizedEmoji(exportedContact.emoji ?? "")
+                let restoredEmoji = cleanedEmoji.isEmpty ? nil : cleanedEmoji
+                let restoredColor = restoredEmoji == nil
+                    ? nil
+                    : AvatarPalette.option(for: exportedContact.emojiColor).id
                 let created = Contact(
                     name: exportedContact.name,
                     photoData: nil,
+                    avatarEmoji: restoredEmoji,
+                    avatarColorID: restoredColor,
                     isPinned: exportedContact.isPinned,
                     createdAt: isoDate(from: exportedContact.createdAt) ?? Date()
                 )
                 created.id = contactID
-                if let photoPath = exportedContact.photo, let photo = entries[photoPath] {
+                if restoredEmoji == nil,
+                   let photoPath = exportedContact.photo,
+                   let photo = entries[photoPath] {
                     created.photoData = photo
                 }
                 context.insert(created)

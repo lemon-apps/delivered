@@ -10,7 +10,8 @@ networking code, analytics, ads, or purchases.
 How to test:
 
 1. Launch the app. On the first screen you can create a person by tapping “Who do you want to
-   talk to?” (or the + button). A name is required; a photo is optional.
+   talk to?” (or the + button). A name is required. Tap “Add Photo or Emoji” to choose a photo,
+   an emoji with a background color (Contacts-style), or keep their initials.
 2. Open the thread and tap the microphone button to record a voice memo. The first time, iOS asks
    for microphone permission. Tap the stop button to finish; the memo appears as a bubble.
 3. Tap play on a bubble to listen to a voice memo; tap again to pause, or tap/drag the waveform
