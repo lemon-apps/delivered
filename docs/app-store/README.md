@@ -16,6 +16,7 @@ steps".
 | Site source (public repo) | https://github.com/lemon-apps/lemon-apps.github.io |
 | App icon (1024 px, blue gradient, no alpha; asset catalog) | `Sources/Delivered/Assets.xcassets/AppIcon.appiconset/` (source: `design/AppIcon.svg`) |
 | App Store screenshots, 6.9-inch iPhone, 1320×2868 | [`screenshots/`](screenshots/) |
+| Mockups of the App Store page and full gallery | [`preview/`](preview/) |
 | Privacy manifest (`PrivacyInfo.xcprivacy`) | `Sources/Delivered/PrivacyInfo.xcprivacy` |
 | Bundle ID | `io.github.lemon-apps.delivered` |
 | Code repo (private) | https://github.com/lemon-apps/delivered |
