@@ -74,7 +74,11 @@ extension Message {
             return transcript
         }
         if imageFileName != nil { return isGIF ? "GIF" : "Photo" }
-        if audioFileName != nil { return "Voice memo · \(durationText(duration))" }
+        if audioFileName != nil {
+            return wasInterrupted
+                ? "Interrupted memo · \(durationText(duration))"
+                : "Voice memo · \(durationText(duration))"
+        }
         return ""
     }
 

@@ -25,6 +25,9 @@ struct ContactsListView: View {
                 }
             }
             .background(DeliveredBackground())
+            .task {
+                RecordingRecovery.recoverIfNeeded(in: context)
+            }
             .navigationTitle("Delivered")
             .searchable(
                 text: $searchQuery,

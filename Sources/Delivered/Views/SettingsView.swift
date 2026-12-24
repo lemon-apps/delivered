@@ -57,6 +57,20 @@ struct SettingsView: View {
                             .foregroundStyle(.secondary)
                     }
                 }
+
+                Section {
+                    Link(destination: URL(string: "https://lemon-apps.github.io/support/")!) {
+                        Label("Support", systemImage: "questionmark.circle")
+                    }
+
+                    Link(destination: URL(string: "https://lemon-apps.github.io/privacy/")!) {
+                        Label("Privacy Policy", systemImage: "hand.raised")
+                    }
+                } header: {
+                    Text("Help & Privacy")
+                } footer: {
+                    Text("Opens in Safari. The app itself has no network access.")
+                }
             }
             .scrollContentBackground(.hidden)
             .background(DeliveredBackground())

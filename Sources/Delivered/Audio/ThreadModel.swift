@@ -13,7 +13,10 @@ private let transcriptionFailureLog = Logger(subsystem: "io.github.lemon-apps.de
 final class ThreadModel: ObservableObject {
     @Published private(set) var isRecording = false
     @Published private(set) var recordingElapsed: TimeInterval = 0
+    @Published private(set) var recordingLevels: [Double] = []
     @Published private(set) var playingID: UUID?
+    @Published private(set) var isPaused = false
+    @Published private(set) var playbackProgress: Double = 0
     @Published private(set) var transcribingIDs: Set<UUID> = []
     @Published var alertMessage: String?
 
@@ -44,10 +47,41 @@ final class ThreadModel: ObservableObject {
     /// Tap once to start, tap again to finish. The new memo appears in the thread.
     func toggleRecording(for contact: Contact, in context: ModelContext) async {
         if isRecording {
-            stopRecording()
+            finishRecording(interrupted: false)
         } else {
             await startRecording(for: contact, in: context)
         }
+    }
+
+    /// A call, Siri, locking, backgrounding or termination interrupted us:
+    /// keep whatever was recorded and mark it as interrupted.
+    func interruptRecordingIfNeeded() {
+        guard isRecording else { return }
+        finishRecording(interrupted: true)
+    }
+
+    /// The person tapped cancel: throw the recording away.
+    func cancelRecording() {
+        guard isRecording else { return }
+        recordingTask?.cancel()
+        recordingTask = nil
+
+        recorder?.stop()
+        recorder = nil
+        let url = recordingURL
+        recordingURL = nil
+        isRecording = false
+        recordingElapsed = 0
+        recordingLevels = []
+
+        pendingContact = nil
+        pendingContext = nil
+        RecordingJournal.clear()
+
+        if let url {
+            try? FileManager.default.removeItem(at: url)
+        }
+        try? session.setActive(false, options: .notifyOthersOnDeactivation)
     }
 
     private func startRecording(for contact: Contact, in context: ModelContext) async {
@@ -69,6 +103,7 @@ final class ThreadModel: ObservableObject {
 
             let url = AudioFiles.url(for: AudioFiles.newFileName())
             let recorder = try AVAudioRecorder(url: url, settings: recordingSettings)
+            recorder.isMeteringEnabled = true
             guard recorder.record() else {
                 alertMessage = "The recording could not start. Please try again."
                 return
@@ -79,13 +114,26 @@ final class ThreadModel: ObservableObject {
             pendingContact = contact
             pendingContext = context
             recordingElapsed = 0
+            recordingLevels = []
             isRecording = true
+            RecordingJournal.save(RecordingMarker(
+                contactID: contact.id,
+                fileName: url.lastPathComponent,
+                startedAt: Date()
+            ))
 
             recordingTask = Task { [weak self] in
                 while !Task.isCancelled {
-                    try? await Task.sleep(for: .milliseconds(100))
-                    guard let self, self.isRecording else { break }
-                    self.recordingElapsed = self.recorder?.currentTime ?? 0
+                    try? await Task.sleep(for: .milliseconds(70))
+                    guard let self, self.isRecording, let recorder = self.recorder else { break }
+                    self.recordingElapsed = recorder.currentTime
+                    recorder.updateMeters()
+                    let power = Double(recorder.averagePower(forChannel: 0))
+                    let level = max(0, min(1, (power + 60) / 60))
+                    self.recordingLevels.append(level)
+                    if self.recordingLevels.count > 48 {
+                        self.recordingLevels.removeFirst(self.recordingLevels.count - 48)
+                    }
                 }
             }
         } catch {
@@ -94,12 +142,12 @@ final class ThreadModel: ObservableObject {
         }
     }
 
-    private func stopRecording() {
+    private func finishRecording(interrupted: Bool) {
         recordingTask?.cancel()
         recordingTask = nil
 
         guard let recorder else { return }
-        let duration = recorder.currentTime
+        let duration = max(recorder.currentTime, recordingElapsed)
         recorder.stop()
         self.recorder = nil
 
@@ -107,6 +155,7 @@ final class ThreadModel: ObservableObject {
         recordingURL = nil
         isRecording = false
         recordingElapsed = 0
+        recordingLevels = []
 
         try? session.setActive(false, options: .notifyOthersOnDeactivation)
 
@@ -115,18 +164,21 @@ final class ThreadModel: ObservableObject {
         pendingContact = nil
         pendingContext = nil
 
-        // Ignore an accidental double-tap that produced a fraction of a second.
+        // Ignore an accidental tap that produced a fraction of a second.
         guard duration >= 0.3, let url else {
             if let url { try? FileManager.default.removeItem(at: url) }
+            RecordingJournal.clear()
             return
         }
 
         AudioFiles.protect(url)
+        RecordingJournal.clear()
 
         guard let contact, let context else { return }
         let message = Message(
             audioFileName: url.lastPathComponent,
             duration: duration,
+            wasInterrupted: interrupted,
             createdAt: Date(),
             contact: contact
         )
@@ -201,15 +253,42 @@ final class ThreadModel: ObservableObject {
 
     // MARK: - Playback
 
-    /// Tap a message to play its audio; tap again to stop.
+    /// Tap the play button: start, pause or resume.
     func togglePlayback(id: UUID, url: URL) {
         guard !isRecording else { return }
 
         if playingID == id {
-            stopPlayback()
+            guard let player else { return }
+            if isPaused {
+                player.play()
+                isPaused = false
+            } else {
+                player.pause()
+                isPaused = true
+            }
             return
         }
 
+        startPlayback(id: id, url: url, startProgress: 0)
+    }
+
+    /// Drag or tap the waveform to scrub. Starts playback if this memo isn't
+    /// the active one yet; otherwise keeps the current play/pause state.
+    func seekPlayback(id: UUID, url: URL, progress: Double) {
+        guard !isRecording else { return }
+        let clamped = min(max(progress, 0), 1)
+
+        if playingID == id, let player {
+            if player.duration > 0 {
+                player.currentTime = clamped * player.duration
+            }
+            playbackProgress = clamped
+        } else {
+            startPlayback(id: id, url: url, startProgress: clamped)
+        }
+    }
+
+    private func startPlayback(id: UUID, url: URL, startProgress: Double) {
         stopPlayback()
 
         do {
@@ -218,15 +297,24 @@ final class ThreadModel: ObservableObject {
 
             let player = try AVAudioPlayer(contentsOf: url)
             player.prepareToPlay()
+            if startProgress > 0, player.duration > 0 {
+                player.currentTime = min(player.duration, startProgress * player.duration)
+            }
             player.play()
 
             self.player = player
             playingID = id
+            isPaused = false
+            playbackProgress = min(max(startProgress, 0), 1)
 
             playbackTask = Task { [weak self] in
                 while !Task.isCancelled {
-                    try? await Task.sleep(for: .milliseconds(100))
-                    guard let self, let player = self.player else { break }
+                    try? await Task.sleep(for: .milliseconds(50))
+                    guard let self, let player = self.player, self.playingID == id else { break }
+                    if self.isPaused { continue }
+                    if player.duration > 0 {
+                        self.playbackProgress = min(max(player.currentTime / player.duration, 0), 1)
+                    }
                     if !player.isPlaying {
                         self.finishPlayback()
                         break
@@ -238,17 +326,30 @@ final class ThreadModel: ObservableObject {
         }
     }
 
+    /// True while audio is actively playing (not paused).
     func isPlaying(_ message: Message) -> Bool {
+        playingID == message.id && !isPaused
+    }
+
+    /// True while this message is the loaded player (playing or paused).
+    func isActive(_ message: Message) -> Bool {
         playingID == message.id
     }
 
-    /// Stops playback immediately, if anything is playing.
+    /// 0...1 for this message if it's the active player, otherwise 0.
+    func progress(for message: Message) -> Double {
+        playingID == message.id ? playbackProgress : 0
+    }
+
+    /// Stops playback immediately and resets the player.
     func stopPlayback() {
         playbackTask?.cancel()
         playbackTask = nil
         player?.stop()
         player = nil
         playingID = nil
+        isPaused = false
+        playbackProgress = 0
         if !isRecording {
             try? session.setActive(false, options: .notifyOthersOnDeactivation)
         }
@@ -259,6 +360,10 @@ final class ThreadModel: ObservableObject {
         playbackTask = nil
         player = nil
         playingID = nil
-        try? session.setActive(false, options: .notifyOthersOnDeactivation)
+        isPaused = false
+        playbackProgress = 0
+        if !isRecording {
+            try? session.setActive(false, options: .notifyOthersOnDeactivation)
+        }
     }
 }

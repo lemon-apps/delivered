@@ -24,10 +24,10 @@ steps".
 Screenshot set (in order):
 
 1. `01-conversations.png` — list with God, Dad, My Love 💙, Universe and Note to Self (original light/star artwork, photo, initials), previews, floating glass search
-2. `02-thread-and-transcript.png` — iMessage-blue bubbles, voice memo + transcript, typed message, photo; voice-memo bars inside the wide composer capsule
+2. `02-thread-and-transcript.png` — iMessage-blue bubbles, voice-memo waveform + progress, expanded transcript, typed message, photo; voice-memo bars inside the wide composer capsule
 3. `03-search.png` — search for “garden”
-4. `04-backup.png` — Settings: Export Everything / Restore from Export
-5. `05-recording.png` — recording in the floating glass composer, shown in dark mode
+4. `04-backup.png` — Settings: Export Everything / Restore from Export plus Support and Privacy Policy links
+5. `05-recording.png` — recording in the floating glass composer with live waveform, cancel and stop, shown in dark mode
 
 ## Your steps
 
@@ -127,14 +127,16 @@ From [`listing.md`](listing.md):
 
 ## Known gaps before submitting
 
-- **Interruptions (Milestone 9)** is saved for later. Calls, Siri, locking and backgrounding while
-  recording are not yet handled specially; the app does not currently save a partial memo on
-  interruption. Decide whether to ship without it or finish Milestone 9 first.
 - **On-device transcription** compiles and is wired to SpeechAnalyzer, but the simulator cannot
   run SpeechAnalyzer (`isAvailable == false`). Verify real transcription on a physical iPhone in
   TestFlight before review and note it in review notes only if it works there.
 - **Camera** (`Take Photo` in the + menu) uses the standard system camera picker and only appears
   on devices with a camera; the simulator hides the option. Verify it once on a physical iPhone.
+- **Interruption audio** was simulated by backgrounding (saved an Interrupted memo); verify a real
+  phone call/Siri/lock interruption and pinch-zoom in the photo viewer on a physical iPhone.
+- **Force-quit while recording**: normal backgrounding/locking and system termination save an
+  Interrupted memo; an abrupt crash/kill recovers via a journal marker only if the audio file is
+  still readable (an unfinalized m4a may be discarded).
 - **Open sourcing** is on hold. The code repo is private; when ready, the site repo link can be
   added to the About section.
 - **"A year ago today"** and **in-app lock** are intentionally not in v1 (use iOS's long-press →

@@ -40,12 +40,12 @@ Sources/Delivered/
   DeliveredApp.swift          app entry point
   Theme.swift                 blue palette, bubble shape, tinted background
   Models/                     SwiftData models: Contact, Message (text, voice, photo/GIF)
-  Audio/                      AudioFiles, ThreadModel (record, play, transcription trigger)
+  Audio/                      AudioFiles, ThreadModel (record, playback, waveform, interruptions), RecordingJournal/Recovery
   Transcription/              on-device SpeechAnalyzer transcription
   Search/                     SearchIndex
   Data/                       Library (deletes), ContactPhoto, ImageFiles (photo/GIF storage + decode)
   Backup/                     zip export/restore and manifest format (v2 adds images/)
-  Views/                      conversation list, thread, composer, bubbles, photo viewer, camera, settings
+  Views/                      conversation list, thread, composer, bubbles, waveform, photo viewer, camera, settings
   Assets.xcassets/            AppIcon (compiled by actool)
   PrivacyInfo.xcprivacy       privacy manifest
 Info.plist                    microphone + camera purpose strings

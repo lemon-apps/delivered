@@ -5,12 +5,13 @@ import UIKit
 /// Animated GIFs keep playing through a small UIKit image view.
 struct AttachmentImage: View {
     let fileName: String
+    var contentMode: UIView.ContentMode = .scaleAspectFill
     @State private var image: UIImage?
 
     var body: some View {
         ZStack {
             if let image {
-                AnimatedImageView(image: image)
+                AnimatedImageView(image: image, contentMode: contentMode)
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
             } else {
                 Color.secondary.opacity(0.10)
@@ -24,16 +25,21 @@ struct AttachmentImage: View {
 
 struct AnimatedImageView: UIViewRepresentable {
     let image: UIImage
+    var contentMode: UIView.ContentMode = .scaleAspectFill
 
     func makeUIView(context: Context) -> UIImageView {
         let view = UIImageView()
-        view.contentMode = .scaleAspectFill
+        view.contentMode = contentMode
         view.clipsToBounds = true
         view.isAccessibilityElement = false
+        view.isUserInteractionEnabled = false
         return view
     }
 
     func updateUIView(_ view: UIImageView, context: Context) {
+        if view.contentMode != contentMode {
+            view.contentMode = contentMode
+        }
         if view.image !== image {
             view.image = image
             if image.images != nil {

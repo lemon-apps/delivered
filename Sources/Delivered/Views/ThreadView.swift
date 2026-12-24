@@ -1,3 +1,4 @@
+import AVFoundation
 import PhotosUI
 import SwiftData
 import SwiftUI
@@ -11,10 +12,12 @@ struct ThreadView: View {
     let focusMessageID: UUID?
 
     @Environment(\.modelContext) private var context
+    @Environment(\.scenePhase) private var scenePhase
     @StateObject private var model = ThreadModel()
     @Query private var messages: [Message]
     @State private var showingSettings = false
     @State private var pendingDelete: Message?
+    @State private var viewingPhoto: PhotoViewerItem?
     @State private var draft = ""
     @FocusState private var composerFocused: Bool
 
@@ -95,6 +98,31 @@ struct ThreadView: View {
                     addSingleImage(data)
                 }
                 .ignoresSafeArea()
+            }
+            .fullScreenCover(item: $viewingPhoto) { item in
+                PhotoViewer(fileName: item.fileName, isGIF: item.isGIF)
+            }
+            .onChange(of: scenePhase) { _, phase in
+                if phase != .active {
+                    model.interruptRecordingIfNeeded()
+                }
+            }
+            .onReceive(NotificationCenter.default.publisher(for: AVAudioSession.interruptionNotification)) { notification in
+                guard let info = notification.userInfo,
+                      let raw = info[AVAudioSessionInterruptionTypeKey] as? UInt,
+                      let type = AVAudioSession.InterruptionType(rawValue: raw),
+                      type == .began else { return }
+                model.interruptRecordingIfNeeded()
+            }
+            .onReceive(NotificationCenter.default.publisher(for: AVAudioSession.mediaServicesWereResetNotification)) { _ in
+                model.interruptRecordingIfNeeded()
+            }
+            .onReceive(NotificationCenter.default.publisher(for: UIApplication.willTerminateNotification)) { _ in
+                model.interruptRecordingIfNeeded()
+            }
+            .onDisappear {
+                model.interruptRecordingIfNeeded()
+                model.stopPlayback()
             }
     }
 
@@ -186,9 +214,20 @@ struct ThreadView: View {
     @ViewBuilder
     private func bubble(for message: Message) -> some View {
         if let fileName = message.imageFileName {
-            PhotoBubble(message: message, fileName: fileName) {
-                pendingDelete = message
-            }
+            PhotoBubble(
+                message: message,
+                fileName: fileName,
+                onTap: {
+                    viewingPhoto = PhotoViewerItem(
+                        id: message.id,
+                        fileName: fileName,
+                        isGIF: message.isGIF
+                    )
+                },
+                onDelete: {
+                    pendingDelete = message
+                }
+            )
         } else if let text = message.text, !text.isEmpty {
             TextBubble(message: message, text: text) {
                 pendingDelete = message
@@ -197,6 +236,8 @@ struct ThreadView: View {
             VoiceBubble(
                 message: message,
                 isPlaying: model.isPlaying(message),
+                isActive: model.isActive(message),
+                progress: model.progress(for: message),
                 isTranscribing: model.isTranscribing(message),
                 initiallyExpanded: message.id == focusMessageID,
                 onPlay: {
@@ -204,6 +245,15 @@ struct ThreadView: View {
                         model.togglePlayback(
                             id: message.id,
                             url: AudioFiles.url(for: fileName)
+                        )
+                    }
+                },
+                onSeek: { fraction in
+                    if let fileName = message.audioFileName {
+                        model.seekPlayback(
+                            id: message.id,
+                            url: AudioFiles.url(for: fileName),
+                            progress: fraction
                         )
                     }
                 },
@@ -441,11 +491,27 @@ struct ThreadView: View {
 
     private var recordingPill: some View {
         HStack(spacing: 8) {
+            Button {
+                model.cancelRecording()
+            } label: {
+                Image(systemName: "xmark")
+                    .font(.system(size: 12, weight: .semibold))
+                    .foregroundStyle(.secondary)
+                    .frame(width: 32, height: 32)
+                    .background(Color.primary.opacity(0.07), in: Circle())
+                    .frame(width: 42, height: 42)
+                    .contentShape(Circle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("Cancel recording")
+            .accessibilityHint("Discards this voice memo")
+
             Circle()
                 .fill(.red)
-                .frame(width: 9, height: 9)
+                .frame(width: 8, height: 8)
             Text("Recording")
                 .font(.subheadline.weight(.semibold))
+            RecordingWaveform(levels: model.recordingLevels)
             Text(durationText(model.recordingElapsed))
                 .font(.subheadline.monospacedDigit())
                 .foregroundStyle(.secondary)
@@ -468,10 +534,13 @@ struct ThreadView: View {
             .buttonStyle(.plain)
             .accessibilityLabel("Stop recording")
         }
-        .padding(.leading, 18)
+        .padding(.leading, 2)
         .padding(.trailing, 2)
         .frame(maxWidth: .infinity, minHeight: 42, alignment: .leading)
         .glassEffect(.regular, in: .capsule)
+        .accessibilityAction(named: "Cancel recording") {
+            model.cancelRecording()
+        }
     }
 
     // MARK: - Picking photos, GIFs and files
@@ -652,6 +721,7 @@ private struct PendingAttachment: Identifiable {
 struct PhotoBubble: View {
     let message: Message
     let fileName: String
+    let onTap: () -> Void
     let onDelete: () -> Void
 
     private var size: CGSize {
@@ -668,37 +738,40 @@ struct PhotoBubble: View {
     }
 
     var body: some View {
-        AttachmentImage(fileName: fileName)
-            .frame(width: size.width, height: size.height)
-            .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
-            .overlay {
-                RoundedRectangle(cornerRadius: 20, style: .continuous)
-                    .strokeBorder(.white.opacity(0.35), lineWidth: 0.8)
-            }
-            .shadow(color: .black.opacity(0.14), radius: 9, y: 3)
-            .overlay(alignment: .topLeading) {
-                if message.isGIF {
-                    badge("GIF")
+        Button(action: onTap) {
+            AttachmentImage(fileName: fileName)
+                .frame(width: size.width, height: size.height)
+                .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
+                .overlay {
+                    RoundedRectangle(cornerRadius: 20, style: .continuous)
+                        .strokeBorder(.white.opacity(0.35), lineWidth: 0.8)
                 }
-            }
-            .overlay(alignment: .bottomTrailing) {
-                Text(message.createdAt, style: .time)
-                    .font(.caption2.weight(.medium))
-                    .foregroundStyle(.white)
-                    .padding(.horizontal, 7)
-                    .padding(.vertical, 3.5)
-                    .background(.black.opacity(0.45), in: Capsule())
-                    .padding(8)
-            }
-            .contextMenu {
-                Button(role: .destructive, action: onDelete) {
-                    Label(message.isGIF ? "Delete GIF" : "Delete Photo", systemImage: "trash")
+                .shadow(color: .black.opacity(0.14), radius: 9, y: 3)
+                .overlay(alignment: .topLeading) {
+                    if message.isGIF {
+                        badge("GIF")
+                    }
                 }
+                .overlay(alignment: .bottomTrailing) {
+                    Text(message.createdAt, style: .time)
+                        .font(.caption2.weight(.medium))
+                        .foregroundStyle(.white)
+                        .padding(.horizontal, 7)
+                        .padding(.vertical, 3.5)
+                        .background(.black.opacity(0.45), in: Capsule())
+                        .padding(8)
+                }
+                .contentShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
+        }
+        .buttonStyle(.plain)
+        .contextMenu {
+            Button(role: .destructive, action: onDelete) {
+                Label(message.isGIF ? "Delete GIF" : "Delete Photo", systemImage: "trash")
             }
-            .accessibilityElement(children: .ignore)
-            .accessibilityLabel(message.isGIF ? "GIF" : "Photo")
-            .accessibilityValue(message.createdAt.formatted(date: .omitted, time: .shortened))
-            .accessibilityAddTraits(.isImage)
+        }
+        .accessibilityLabel(message.isGIF ? "GIF" : "Photo")
+        .accessibilityValue(message.createdAt.formatted(date: .omitted, time: .shortened))
+        .accessibilityHint("Opens full screen")
     }
 
     private func badge(_ text: String) -> some View {
@@ -717,8 +790,11 @@ struct PhotoBubble: View {
 struct VoiceBubble: View {
     let message: Message
     let isPlaying: Bool
+    let isActive: Bool
+    let progress: Double
     let isTranscribing: Bool
     let onPlay: () -> Void
+    let onSeek: (Double) -> Void
     let onDelete: () -> Void
 
     @State private var isExpanded: Bool
@@ -726,15 +802,21 @@ struct VoiceBubble: View {
     init(
         message: Message,
         isPlaying: Bool,
+        isActive: Bool,
+        progress: Double,
         isTranscribing: Bool,
         initiallyExpanded: Bool = false,
         onPlay: @escaping () -> Void,
+        onSeek: @escaping (Double) -> Void,
         onDelete: @escaping () -> Void
     ) {
         self.message = message
         self.isPlaying = isPlaying
+        self.isActive = isActive
+        self.progress = progress
         self.isTranscribing = isTranscribing
         self.onPlay = onPlay
+        self.onSeek = onSeek
         self.onDelete = onDelete
         _isExpanded = State(initialValue: initiallyExpanded)
     }
@@ -745,51 +827,87 @@ struct VoiceBubble: View {
         return text
     }
 
+    private var shownProgress: Double {
+        isActive ? min(max(progress, 0), 1) : 0
+    }
+
+    private var shownTime: String {
+        if isActive {
+            return "\(durationText(shownProgress * message.duration)) / \(durationText(message.duration))"
+        }
+        return durationText(message.duration)
+    }
+
     var body: some View {
         VStack(alignment: .trailing, spacing: 6) {
-            HStack(spacing: 0) {
+            HStack(spacing: 8) {
                 Button(action: onPlay) {
                     Image(systemName: isPlaying ? "pause.fill" : "play.fill")
                         .font(.body.weight(.semibold))
-                        .frame(width: 44, height: 40)
+                        .frame(width: 32, height: 34)
                         .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel(isPlaying ? "Pause voice memo" : "Play voice memo")
                 .accessibilityValue(durationText(message.duration))
 
-                // Tapping the rest of the bubble shows or hides the transcript.
+                VStack(alignment: .leading, spacing: 3) {
+                    PlaybackWaveform(
+                        seed: message.id,
+                        progress: shownProgress,
+                        duration: message.duration,
+                        onScrub: onSeek
+                    )
+                    .frame(width: 138)
+
+                    HStack(spacing: 4) {
+                        Text(shownTime)
+                            .font(.caption2.monospacedDigit())
+                            .opacity(0.9)
+                        Spacer(minLength: 0)
+                        Text(message.createdAt, style: .time)
+                            .font(.caption2)
+                            .opacity(0.78)
+                    }
+                    .frame(width: 138)
+                }
+
                 Button {
                     withAnimation(.snappy(duration: 0.2)) {
                         isExpanded.toggle()
                     }
                 } label: {
-                    HStack(spacing: 6) {
-                        Text(durationText(message.duration))
-                            .font(.body.monospacedDigit())
-                        Text(message.createdAt, style: .time)
-                            .font(.caption2)
-                            .opacity(0.8)
-                        Image(systemName: "chevron.down")
-                            .font(.caption2.weight(.semibold))
-                            .rotationEffect(.degrees(isExpanded ? 180 : 0))
-                            .opacity(0.85)
-                    }
-                    .frame(height: 40)
-                    .padding(.trailing, 14)
-                    .contentShape(Rectangle())
+                    Image(systemName: "chevron.down")
+                        .font(.caption2.weight(.semibold))
+                        .rotationEffect(.degrees(isExpanded ? 180 : 0))
+                        .frame(width: 24, height: 34)
+                        .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel("Transcript")
                 .accessibilityValue(isExpanded ? "Shown" : "Hidden")
                 .accessibilityHint("Double tap to show or hide the transcript")
             }
+            .padding(.horizontal, 10)
+            .padding(.vertical, 8)
             .foregroundStyle(Palette.onBubble)
             .background(BubbleBackground())
             .contextMenu {
                 Button(role: .destructive, action: onDelete) {
                     Label("Delete Memo", systemImage: "trash")
                 }
+            }
+
+            if message.wasInterrupted {
+                HStack(spacing: 4) {
+                    Image(systemName: "exclamationmark.circle.fill")
+                    Text("Interrupted")
+                }
+                .font(.caption2.weight(.medium))
+                .foregroundStyle(Palette.pin)
+                .padding(.trailing, 4)
+                .accessibilityElement(children: .combine)
+                .accessibilityLabel("Interrupted recording")
             }
 
             if isExpanded {
