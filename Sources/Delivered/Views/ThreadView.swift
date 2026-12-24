@@ -452,9 +452,7 @@ struct ThreadView: View {
             Button {
                 Task { await model.toggleRecording(for: contact, in: context) }
             } label: {
-                Image(systemName: "mic.fill")
-                    .font(.system(size: 16, weight: .semibold))
-                    .foregroundStyle(Palette.bubble)
+                VoiceMemoGlyph(color: Palette.bubble)
                     .frame(width: 42, height: 42)
                     .contentShape(Circle())
             }
