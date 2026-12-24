@@ -24,23 +24,37 @@ struct PhotoViewer: View {
             Color.black.ignoresSafeArea()
 
             GeometryReader { geo in
-                if let image {
-                    AnimatedImageView(image: image, contentMode: .scaleAspectFit)
-                        .frame(width: geo.size.width, height: geo.size.height)
-                        .scaleEffect(scale)
-                        .offset(offset)
-                        .gesture(magnifyGesture(image: image, in: geo.size))
-                        .simultaneousGesture(dragGesture(image: image, in: geo.size))
-                        .onTapGesture(count: 2) {
-                            toggleZoom(image: image, in: geo.size)
-                        }
-                        .accessibilityLabel(isGIF ? "GIF" : "Photo")
-                        .accessibilityHint("Pinch or double-tap to zoom")
-                } else {
-                    ProgressView()
-                        .tint(.white)
-                        .frame(maxWidth: .infinity, maxHeight: .infinity)
+                ZStack {
+                    if let image {
+                        AnimatedImageView(image: image, contentMode: .scaleAspectFit)
+                            .frame(width: geo.size.width, height: geo.size.height)
+                            .scaleEffect(scale)
+                            .offset(offset)
+                            .allowsHitTesting(false)
+                            .accessibilityHidden(true)
+
+                        // Gestures sit on a plain SwiftUI layer instead of the
+                        // non-interactive UIKit image view, so pinch, drag and
+                        // double-tap are always delivered.
+                        Color.clear
+                            .frame(width: geo.size.width, height: geo.size.height)
+                            .contentShape(Rectangle())
+                            .gesture(magnifyGesture(image: image, in: geo.size))
+                            .simultaneousGesture(dragGesture(image: image, in: geo.size))
+                            .onTapGesture(count: 2) {
+                                toggleZoom(image: image, in: geo.size)
+                            }
+                            .accessibilityElement()
+                            .accessibilityLabel(isGIF ? "GIF" : "Photo")
+                            .accessibilityHint("Pinch or double-tap to zoom")
+                            .accessibilityAddTraits(.isImage)
+                    } else {
+                        ProgressView()
+                            .tint(.white)
+                            .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    }
                 }
+                .frame(width: geo.size.width, height: geo.size.height)
             }
             .ignoresSafeArea()
 

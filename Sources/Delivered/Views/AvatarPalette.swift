@@ -49,14 +49,4 @@ enum AvatarPalette {
         return string
     }
 
-    /// Quick-pick grid; the text field still accepts any emoji from the
-    /// system emoji keyboard.
-    static let suggestedEmojis: [String] = [
-        "🙂", "😊", "🥰", "😌", "🥹", "😔", "✨", "🌙",
-        "☀️", "⭐️", "🌟", "💫", "❤️", "💙", "💜", "🤍",
-        "🩷", "🌈", "🌸", "🌻", "🌿", "🍀", "🌊", "🏔️",
-        "🕊️", "🙏", "🫂", "💌", "📖", "✍️", "🎵", "☕️",
-        "🧸", "🐾", "🐶", "🐱", "🦋", "🐝", "🍎", "🌅",
-        "🪐", "🔥", "🎂", "🏡", "🚲", "🎨", "📷", "🧿",
-    ]
 }

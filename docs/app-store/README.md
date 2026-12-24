@@ -24,7 +24,7 @@ steps".
 Screenshot set (in order):
 
 1. `01-conversations.png` — list with God, Dad, My Love 💙 (emoji avatar on a pink circle), Universe and Note to Self (original light/star artwork, photo, emoji, initials), previews, floating glass search
-2. `02-thread-and-transcript.png` — iMessage-blue bubbles, voice-memo waveform + progress, expanded transcript, typed message, photo; voice-memo bars inside the wide composer capsule
+2. `02-thread-and-transcript.png` — iMessage-blue bubbles, voice-memo waveforms + progress, both transcripts expanded by default, typed message, photo; voice-memo bars inside the wide composer capsule
 3. `03-search.png` — search for “garden”
 4. `04-backup.png` — Settings: Export Everything / Restore from Export plus Support and Privacy Policy links
 5. `05-recording.png` — recording in the floating glass composer with live waveform, cancel and stop, shown in dark mode

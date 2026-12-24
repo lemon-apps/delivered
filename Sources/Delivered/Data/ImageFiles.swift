@@ -77,14 +77,19 @@ enum ImageFiles {
             )
         }
 
-        guard let image = UIImage(data: data) else { return nil }
-        let oriented = orientedSize(of: image)
-        guard oriented.width > 0, oriented.height > 0 else { return nil }
+        guard let image = UIImage(data: data),
+              let oriented = dimensions(for: data) else { return nil }
+        let orientedWidth = CGFloat(oriented.width)
+        let orientedHeight = CGFloat(oriented.height)
+        guard orientedWidth > 0, orientedHeight > 0 else { return nil }
 
-        let scale = min(1, maxSide / max(oriented.width, oriented.height))
+        // Read the EXIF orientation from the data rather than trusting
+        // `UIImage.size`: camera photos can be stored sideways, and `draw(in:)`
+        // rotates them to fit the target, so the target must be the upright size.
+        let scale = min(1, maxSide / max(orientedWidth, orientedHeight))
         let target = CGSize(
-            width: max(1, (oriented.width * scale).rounded()),
-            height: max(1, (oriented.height * scale).rounded())
+            width: max(1, (orientedWidth * scale).rounded()),
+            height: max(1, (orientedHeight * scale).rounded())
         )
 
         let keepAlpha = data.starts(with: [0x89, 0x50, 0x4E, 0x47]) && hasAlpha(image)
@@ -125,8 +130,8 @@ enum ImageFiles {
               let rawWidth = properties[kCGImagePropertyPixelWidth] as? NSNumber,
               let rawHeight = properties[kCGImagePropertyPixelHeight] as? NSNumber else {
             if let image = UIImage(data: data) {
-                let size = orientedSize(of: image)
-                return (Int(size.width), Int(size.height))
+                // UIImage.size already follows the image's display orientation.
+                return (Int(image.size.width), Int(image.size.height))
             }
             return nil
         }
@@ -184,15 +189,6 @@ enum ImageFiles {
     }
 
     // MARK: - Helpers
-
-    private static func orientedSize(of image: UIImage) -> CGSize {
-        switch image.imageOrientation {
-        case .left, .right, .leftMirrored, .rightMirrored:
-            return CGSize(width: image.size.height, height: image.size.width)
-        default:
-            return image.size
-        }
-    }
 
     private static func hasAlpha(_ image: UIImage) -> Bool {
         guard let cgImage = image.cgImage else { return false }

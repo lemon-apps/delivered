@@ -104,6 +104,7 @@ struct AvatarEditorView: View {
                 }
             }
             .scrollContentBackground(.hidden)
+            .scrollDismissesKeyboard(.interactively)
             .background(DeliveredBackground())
             .navigationTitle("Edit Photo")
             .navigationBarTitleDisplayMode(.inline)
@@ -163,56 +164,45 @@ struct AvatarEditorView: View {
     }
 
     private var emojiSection: some View {
-        Section("Emoji") {
-            HStack(spacing: 12) {
-                TextField("Emoji", text: $draftEmoji)
-                    .font(.system(size: 28))
-                    .multilineTextAlignment(.center)
-                    .frame(width: 58, height: 46)
-                    .background(
-                        Color.primary.opacity(0.06),
-                        in: RoundedRectangle(cornerRadius: 13, style: .continuous)
-                    )
-                    .onChange(of: draftEmoji) { _, newValue in
-                        let clean = AvatarPalette.sanitizedEmoji(newValue)
-                        if clean != newValue {
-                            draftEmoji = clean
-                        }
-                    }
-                    .accessibilityLabel("Emoji")
+        Section {
+            ZStack {
+                HStack(spacing: 12) {
+                    Text(draftEmoji.isEmpty ? "Pick an emoji" : draftEmoji)
+                        .font(draftEmoji.isEmpty ? .body : .system(size: 30))
+                        .foregroundStyle(draftEmoji.isEmpty ? .secondary : .primary)
+                        .frame(minWidth: 36)
 
-                VStack(alignment: .leading, spacing: 2) {
-                    Text("Pick or type an emoji")
-                        .font(.subheadline.weight(.medium))
-                    Text("Use the emoji keyboard to choose any emoji.")
-                        .font(.caption)
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(draftEmoji.isEmpty ? "Choose an emoji" : "Change emoji")
+                            .font(.subheadline.weight(.medium))
+                        Text("Opens the emoji keyboard")
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                    }
+
+                    Spacer(minLength: 0)
+
+                    Image(systemName: "face.smiling")
+                        .font(.title3)
                         .foregroundStyle(.secondary)
                 }
-            }
-            .padding(.vertical, 2)
+                .padding(.horizontal, 12)
+                .frame(height: 52)
+                .background(
+                    Color.primary.opacity(0.05),
+                    in: RoundedRectangle(cornerRadius: 14, style: .continuous)
+                )
+                .accessibilityHidden(true)
 
-            LazyVGrid(
-                columns: Array(repeating: GridItem(.flexible(), spacing: 4), count: 8),
-                spacing: 6
-            ) {
-                ForEach(AvatarPalette.suggestedEmojis, id: \.self) { item in
-                    Button {
-                        draftEmoji = item
-                    } label: {
-                        Text(item)
-                            .font(.system(size: 25))
-                            .frame(width: 36, height: 36)
-                            .background(
-                                draftEmoji == item ? Color.primary.opacity(0.12) : Color.clear,
-                                in: Circle()
-                            )
-                    }
-                    .buttonStyle(.plain)
-                    .accessibilityLabel("Emoji \(item)")
-                    .accessibilityAddTraits(draftEmoji == item ? .isSelected : [])
-                }
+                EmojiKeyboardField(emoji: $draftEmoji)
+                    .frame(height: 52)
             }
-            .padding(.vertical, 4)
+
+            Text("Tap to open the emoji keyboard and choose any emoji.")
+                .font(.caption)
+                .foregroundStyle(.secondary)
+        } header: {
+            Text("Emoji")
         }
     }
 

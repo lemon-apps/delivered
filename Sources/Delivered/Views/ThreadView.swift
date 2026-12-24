@@ -289,14 +289,24 @@ struct ThreadView: View {
                         isGIF: message.isGIF
                     )
                 },
+                onCopy: {
+                    copyPhoto(message)
+                },
                 onDelete: {
                     pendingDelete = message
                 }
             )
         } else if let text = message.text, !text.isEmpty {
-            TextBubble(message: message, text: text) {
-                pendingDelete = message
-            }
+            TextBubble(
+                message: message,
+                text: text,
+                onCopy: {
+                    copyTextContent(of: message, confirmation: "Copied message")
+                },
+                onDelete: {
+                    pendingDelete = message
+                }
+            )
         } else {
             VoiceBubble(
                 message: message,
@@ -304,7 +314,6 @@ struct ThreadView: View {
                 isActive: model.isActive(message),
                 progress: model.progress(for: message),
                 isTranscribing: model.isTranscribing(message),
-                initiallyExpanded: message.id == focusMessageID,
                 onPlay: {
                     if let fileName = message.audioFileName {
                         model.togglePlayback(
@@ -322,11 +331,24 @@ struct ThreadView: View {
                         )
                     }
                 },
+                onCopy: {
+                    copyTextContent(
+                        of: message,
+                        confirmation: hasTranscript(message) ? "Copied transcript" : "Copied memo"
+                    )
+                },
                 onDelete: {
                     pendingDelete = message
                 }
             )
         }
+    }
+
+    private func hasTranscript(_ message: Message) -> Bool {
+        guard let transcript = message.transcript?.trimmingCharacters(in: .whitespacesAndNewlines) else {
+            return false
+        }
+        return !transcript.isEmpty
     }
 
     private func scrollToNewest(_ proxy: ScrollViewProxy, animated: Bool = true) {
@@ -489,7 +511,7 @@ struct ThreadView: View {
         }
         .buttonStyle(.plain)
         .glassEffect(.regular.interactive(), in: .circle)
-        .accessibilityLabel("Add photo or GIF")
+        .accessibilityLabel("Add photo")
     }
 
     private var messageField: some View {
@@ -686,6 +708,35 @@ struct ThreadView: View {
         showToast(confirmation)
     }
 
+    private func copyTextContent(of message: Message, confirmation: String = "Copied") {
+        guard let text = copyText(for: message) else { return }
+        UIPasteboard.general.string = text
+        announceCopy(confirmation)
+    }
+
+    private func copyPhoto(_ message: Message) {
+        guard let fileName = message.imageFileName else { return }
+        Task { @MainActor in
+            if message.isGIF,
+               let data = try? Data(contentsOf: ImageFiles.url(for: fileName)) {
+                UIPasteboard.general.setData(data, forPasteboardType: UTType.gif.identifier)
+            } else if let image = await ImageCache.shared.image(for: fileName) {
+                UIPasteboard.general.image = image
+            } else {
+                model.alertMessage = "That photo couldn’t be copied."
+                return
+            }
+            let confirmation = message.isGIF ? "Copied GIF" : "Copied photo"
+            announceCopy(confirmation)
+        }
+    }
+
+    private func announceCopy(_ confirmation: String) {
+        copyFeedbackTrigger += 1
+        UIAccessibility.post(notification: .announcement, argument: confirmation)
+        showToast(confirmation)
+    }
+
     /// Text for a message when copying: typed text, or a voice memo's
     /// transcript. A memo without a transcript gets a short placeholder so
     /// the order and meaning of the selection stay clear.
@@ -801,7 +852,7 @@ struct ThreadView: View {
         }
     }
 
-    // MARK: - Picking photos, GIFs and files
+    // MARK: - Picking photos and files
 
     @MainActor
     private func loadPhotoItems(_ items: [PhotosPickerItem]) {
@@ -872,7 +923,7 @@ struct ThreadView: View {
                 }
                 appendPending(newOnes)
                 if failed {
-                    model.alertMessage = "One of those files couldn’t be added. Try a photo or GIF."
+                    model.alertMessage = "One of those files couldn’t be added. Try a photo."
                 }
             }
         }
@@ -889,14 +940,14 @@ struct ThreadView: View {
         guard !items.isEmpty else { return }
         let room = max(0, 5 - pendingAttachments.count)
         guard room > 0 else {
-            model.alertMessage = "You can attach up to 5 photos or GIFs at a time."
+            model.alertMessage = "You can attach up to 5 photos at a time."
             return
         }
         withAnimation(.snappy(duration: 0.28)) {
             pendingAttachments.append(contentsOf: items.prefix(room))
         }
         if items.count > room {
-            model.alertMessage = "You can attach up to 5 photos or GIFs at a time."
+            model.alertMessage = "You can attach up to 5 photos at a time."
         }
     }
 
@@ -980,6 +1031,7 @@ struct PhotoBubble: View {
     let message: Message
     let fileName: String
     let onTap: () -> Void
+    let onCopy: () -> Void
     let onDelete: () -> Void
 
     private var size: CGSize {
@@ -1023,6 +1075,9 @@ struct PhotoBubble: View {
         }
         .buttonStyle(.plain)
         .contextMenu {
+            Button(action: onCopy) {
+                Label(message.isGIF ? "Copy GIF" : "Copy Photo", systemImage: "doc.on.doc")
+            }
             Button(role: .destructive, action: onDelete) {
                 Label(message.isGIF ? "Delete GIF" : "Delete Photo", systemImage: "trash")
             }
@@ -1053,9 +1108,10 @@ struct VoiceBubble: View {
     let isTranscribing: Bool
     let onPlay: () -> Void
     let onSeek: (Double) -> Void
+    let onCopy: () -> Void
     let onDelete: () -> Void
 
-    @State private var isExpanded: Bool
+    @State private var isExpanded = true
 
     init(
         message: Message,
@@ -1063,9 +1119,9 @@ struct VoiceBubble: View {
         isActive: Bool,
         progress: Double,
         isTranscribing: Bool,
-        initiallyExpanded: Bool = false,
         onPlay: @escaping () -> Void,
         onSeek: @escaping (Double) -> Void,
+        onCopy: @escaping () -> Void,
         onDelete: @escaping () -> Void
     ) {
         self.message = message
@@ -1075,8 +1131,8 @@ struct VoiceBubble: View {
         self.isTranscribing = isTranscribing
         self.onPlay = onPlay
         self.onSeek = onSeek
+        self.onCopy = onCopy
         self.onDelete = onDelete
-        _isExpanded = State(initialValue: initiallyExpanded)
     }
 
     private var transcript: String? {
@@ -1151,6 +1207,9 @@ struct VoiceBubble: View {
             .foregroundStyle(Palette.onBubble)
             .background(BubbleBackground())
             .contextMenu {
+                Button(action: onCopy) {
+                    Label(transcript == nil ? "Copy Memo" : "Copy Transcript", systemImage: "doc.on.doc")
+                }
                 Button(role: .destructive, action: onDelete) {
                     Label("Delete Memo", systemImage: "trash")
                 }
@@ -1196,6 +1255,17 @@ struct VoiceBubble: View {
         .padding(.vertical, 10)
         .frame(maxWidth: 310, alignment: .leading)
         .glassEffect(.regular, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+        .contentShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
+        .contextMenu {
+            if transcript != nil {
+                Button(action: onCopy) {
+                    Label("Copy Transcript", systemImage: "doc.on.doc")
+                }
+            }
+            Button(role: .destructive, action: onDelete) {
+                Label("Delete Memo", systemImage: "trash")
+            }
+        }
     }
 }
 
@@ -1204,6 +1274,7 @@ struct VoiceBubble: View {
 struct TextBubble: View {
     let message: Message
     let text: String
+    let onCopy: () -> Void
     let onDelete: () -> Void
 
     var body: some View {
@@ -1221,6 +1292,9 @@ struct TextBubble: View {
         .padding(.vertical, 9)
         .background(BubbleBackground())
         .contextMenu {
+            Button(action: onCopy) {
+                Label("Copy Message", systemImage: "doc.on.doc")
+            }
             Button(role: .destructive, action: onDelete) {
                 Label("Delete Message", systemImage: "trash")
             }
