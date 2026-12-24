@@ -197,12 +197,14 @@ struct ContactsListView: View {
             ContactRow(contact: contact)
         }
         .listRowBackground(Color.clear)
-        .swipeActions(edge: .trailing, allowsFullSwipe: false) {
+        .swipeActions(edge: .trailing, allowsFullSwipe: true) {
             Button(role: .destructive) {
                 contactPendingDelete = contact
             } label: {
                 Label("Delete", systemImage: "trash")
             }
+            .tint(.red)
+
             Button {
                 togglePin(contact)
             } label: {
@@ -211,7 +213,7 @@ struct ContactsListView: View {
                     systemImage: contact.isPinned ? "pin.slash" : "pin"
                 )
             }
-            .tint(Palette.bubble)
+            .tint(Palette.pin)
         }
         .contextMenu {
             Button {

@@ -26,7 +26,7 @@ struct ContactRow: View {
                 if contact.isPinned {
                     Image(systemName: "pin.fill")
                         .font(.caption2)
-                        .foregroundStyle(Palette.bubble.opacity(0.85))
+                        .foregroundStyle(Palette.pin)
                 }
             }
         }

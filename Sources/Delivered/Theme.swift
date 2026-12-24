@@ -8,6 +8,7 @@ enum Palette {
     static let bubbleDeep = Color(red: 0.0, green: 0.39, blue: 0.88)
     static let sky = Color(red: 0.45, green: 0.78, blue: 1.0)
     static let onBubble = Color.white
+    static let pin = Color(red: 1.0, green: 0.66, blue: 0.10)
 
     static let bubbleGradient = LinearGradient(
         colors: [bubbleLight, bubble, bubbleDeep],
