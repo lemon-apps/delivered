@@ -22,13 +22,15 @@ struct BackupContact: Codable {
 struct BackupMessage: Codable {
     var id: String
     var createdAt: String
-    /// Typed message body; nil for voice memos.
+    /// Typed message body; nil for voice memos and photos.
     var text: String?
     var transcript: String?
-    /// e.g. "audio/<id>.m4a", or nil for typed messages.
+    /// e.g. "audio/<id>.m4a", or nil for typed, photo and GIF messages.
     var audio: String?
     var duration: Double
     var wasInterrupted: Bool
+    /// e.g. "images/<id>.jpg" or "images/<id>.gif", or nil when there is no picture.
+    var image: String?
 }
 
 /// ISO-8601 with milliseconds, in UTC. Falls back to plain ISO-8601 when reading.
@@ -76,7 +78,10 @@ enum MarkdownIndex {
             }
             for message in contact.messages {
                 let when = isoDate(from: message.createdAt).map { local.string(from: $0) } ?? message.createdAt
-                if let audio = message.audio {
+                if let image = message.image {
+                    let isGIF = image.lowercased().hasSuffix(".gif")
+                    lines.append("- **\(when)** — \(isGIF ? "GIF" : "Photo") · `\(image)`")
+                } else if let audio = message.audio {
                     var line = "- **\(when)** — Voice memo, \(durationText(message.duration)) · `\(audio)`"
                     if message.wasInterrupted { line += " · *Interrupted*" }
                     lines.append(line)

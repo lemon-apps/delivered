@@ -14,7 +14,7 @@ steps".
 | Privacy policy (live) | https://lemon-apps.github.io/privacy/ |
 | Support page (live) | https://lemon-apps.github.io/support/ |
 | Site source (public repo) | https://github.com/lemon-apps/lemon-apps.github.io |
-| App icon (1024 px, no alpha; asset catalog) | `Sources/Delivered/Assets.xcassets/AppIcon.appiconset/` (source: `design/AppIcon.svg`) |
+| App icon (1024 px, blue gradient, no alpha; asset catalog) | `Sources/Delivered/Assets.xcassets/AppIcon.appiconset/` (source: `design/AppIcon.svg`) |
 | App Store screenshots, 6.9-inch iPhone, 1320×2868 | [`screenshots/`](screenshots/) |
 | Privacy manifest (`PrivacyInfo.xcprivacy`) | `Sources/Delivered/PrivacyInfo.xcprivacy` |
 | Bundle ID | `io.github.lemon-apps.delivered` |
@@ -22,11 +22,11 @@ steps".
 
 Screenshot set (in order):
 
-1. `01-conversations.png` — list with three people, photo/initials, previews, Search
-2. `02-thread-and-transcript.png` — voice memo + transcript + typed message
+1. `01-conversations.png` — list with three people, photo/initials, previews, floating glass search
+2. `02-thread-and-transcript.png` — iMessage-blue bubbles, voice memo + transcript, typed message, photo
 3. `03-search.png` — search for “garden”
 4. `04-backup.png` — Settings: Export Everything / Restore from Export
-5. `05-recording.png` — recording state
+5. `05-recording.png` — recording state in the floating glass composer
 
 ## Your steps
 
@@ -132,6 +132,8 @@ From [`listing.md`](listing.md):
 - **On-device transcription** compiles and is wired to SpeechAnalyzer, but the simulator cannot
   run SpeechAnalyzer (`isAvailable == false`). Verify real transcription on a physical iPhone in
   TestFlight before review and note it in review notes only if it works there.
+- **Camera** (`Take Photo` in the + menu) uses the standard system camera picker and only appears
+  on devices with a camera; the simulator hides the option. Verify it once on a physical iPhone.
 - **Open sourcing** is on hold. The code repo is private; when ready, the site repo link can be
   added to the About section.
 - **"A year ago today"** and **in-app lock** are intentionally not in v1 (use iOS's long-press →

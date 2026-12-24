@@ -24,6 +24,7 @@ struct ContactsListView: View {
                     list
                 }
             }
+            .background(DeliveredBackground())
             .navigationTitle("Delivered")
             .searchable(
                 text: $searchQuery,
@@ -42,7 +43,7 @@ struct ContactsListView: View {
                     Button {
                         showingSettings = true
                     } label: {
-                        Image(systemName: "ellipsis.circle")
+                        Image(systemName: "ellipsis")
                     }
                     .accessibilityLabel("Settings")
                 }
@@ -105,9 +106,11 @@ struct ContactsListView: View {
                         )) {
                             SearchResultRow(result: result)
                         }
+                        .listRowBackground(Color.clear)
                     }
                 }
                 .listStyle(.plain)
+                .scrollContentBackground(.hidden)
             }
         }
     }
@@ -118,15 +121,38 @@ struct ContactsListView: View {
         Button {
             editorRoute = EditorRoute(contact: nil)
         } label: {
-            Text("Who do you want to talk to?")
-                .font(.title3.weight(.medium))
-                .foregroundStyle(Palette.bubble)
-                .multilineTextAlignment(.center)
-                .padding(.horizontal, 32)
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
-                .contentShape(Rectangle())
+            VStack(spacing: 14) {
+                Image(systemName: "bubble.left.and.bubble.right")
+                    .font(.system(size: 42, weight: .regular))
+                    .foregroundStyle(Palette.bubble)
+                    .symbolRenderingMode(.hierarchical)
+
+                Text("Who do you want to talk to?")
+                    .font(.title3.weight(.semibold))
+                    .foregroundStyle(.primary)
+
+                Text("Add someone by name or photo. Nothing leaves this iPhone.")
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+
+                Label("New Person", systemImage: "plus")
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(.primary)
+                    .padding(.horizontal, 18)
+                    .padding(.vertical, 10)
+                    .glassEffect(
+                        .regular.tint(Palette.bubble.opacity(0.22)),
+                        in: .capsule
+                    )
+                    .padding(.top, 4)
+            }
+            .multilineTextAlignment(.center)
+            .padding(.horizontal, 32)
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
+        .accessibilityLabel("Who do you want to talk to?")
         .accessibilityHint("Creates a new person")
     }
 
@@ -163,12 +189,14 @@ struct ContactsListView: View {
             }
         }
         .listStyle(.plain)
+        .scrollContentBackground(.hidden)
     }
 
     private func row(for contact: Contact) -> some View {
         NavigationLink(value: ThreadRoute(contactID: contact.id, messageID: nil)) {
             ContactRow(contact: contact)
         }
+        .listRowBackground(Color.clear)
         .swipeActions(edge: .trailing, allowsFullSwipe: false) {
             Button(role: .destructive) {
                 contactPendingDelete = contact

@@ -12,13 +12,13 @@ Private voice memos to someone
 
 ## Promotional text (170)
 
-A quiet place to talk things out. Send a voice memo or a message to someone you miss. No replies, no AI, no accounts — nothing ever leaves your iPhone.
+A quiet place to talk things out. Send a voice memo, a message, a photo, or a GIF to someone you miss. No replies, no AI, no accounts — nothing ever leaves your iPhone.
 
 ## Description (4000)
 
 Delivered is a private place to say the things you never got to say — or just talk through the day with someone you can’t text anymore.
 
-Open a thread with God, a parent who has passed, a friend who is no longer around, or anyone you carry with you. Send a voice memo or type a message. Nobody replies. That’s the point: no judgment, no AI, no noise.
+Open a thread with God, a parent who has passed, a friend who is no longer around, or anyone you carry with you. Send a voice memo, type a message, or share a photo or GIF. Nobody replies. That’s the point: no judgment, no AI, no noise.
 
 Maybe saying it out loud is enough. Maybe you want to believe it’s delivered.
 
@@ -26,11 +26,12 @@ WHY DELIVERED IS DIFFERENT
 
 • No one replies. There are no fake contacts, no “not delivered” errors, and no read receipts.
 • Everything stays on your iPhone. No servers, no account, no analytics, no ads.
-• Your words are yours. Export all of your people, voice memos, transcripts, and messages to a plain zip whenever you like.
+• Your words are yours. Export all of your people, voice memos, transcripts, messages, photos, and GIFs to a plain zip whenever you like.
 
 WHAT YOU CAN DO
 
-• Talk: record voice memos with one tap, or type a message in the same thread.
+• Talk: record voice memos with one tap, or type a message in the same thread with the normal iOS keyboard.
+• Share: attach photos and GIFs from your photo library, take a photo, or choose an image file. Animated GIFs stay animated.
 • Read: on supported devices, voice memos are transcribed on your iPhone — tap a memo to see what you said.
 • Find: search across your memos, transcripts, messages, names, and dates.
 • Keep people close: add a photo and a name, and pin the people you talk to most.
@@ -49,7 +50,7 @@ Requires iOS 26 or later.
 
 ## Keywords (100)
 
-voice,memo,diary,grief,prayer,letter,journal,offline,private,transcribe,remember,quiet
+voice,memo,diary,grief,prayer,letter,journal,offline,private,transcribe,remember,quiet,photo,gif
 
 ## Support URL
 

@@ -7,6 +7,7 @@ import UIKit
 struct ContactEditorView: View {
     @Environment(\.modelContext) private var context
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.colorScheme) private var colorScheme
 
     let contact: Contact?
     var onCreated: ((Contact) -> Void)?
@@ -28,12 +29,14 @@ struct ContactEditorView: View {
         NavigationStack {
             Form {
                 Section {
+                    let photoButtonTitle = photoData == nil ? "Add Photo" : "Change Photo"
                     VStack(spacing: 12) {
                         avatarPreview
 
                         PhotosPicker(selection: $photoItem, matching: .images) {
-                            Text(photoData == nil ? "Add Photo" : "Change Photo")
+                            Label(photoButtonTitle, systemImage: "photo")
                         }
+                        .buttonStyle(.glass)
 
                         if photoData != nil {
                             Button("Remove Photo", role: .destructive) {
@@ -70,6 +73,8 @@ struct ContactEditorView: View {
                     }
                 }
             }
+            .scrollContentBackground(.hidden)
+            .background(DeliveredBackground())
             .navigationTitle(contact == nil ? "New Person" : "Edit Person")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -113,15 +118,31 @@ struct ContactEditorView: View {
                 .scaledToFill()
                 .frame(width: 96, height: 96)
                 .clipShape(Circle())
+                .overlay {
+                    Circle().strokeBorder(.white.opacity(0.4), lineWidth: 1)
+                }
+                .shadow(color: .black.opacity(0.14), radius: 10, y: 4)
                 .accessibilityLabel("Photo preview")
         } else {
             Circle()
-                .fill(Color.secondary.opacity(0.18))
+                .fill(
+                    LinearGradient(
+                        colors: [
+                            Palette.bubble.opacity(colorScheme == .dark ? 0.34 : 0.22),
+                            Palette.sky.opacity(colorScheme == .dark ? 0.18 : 0.14),
+                        ],
+                        startPoint: .topLeading,
+                        endPoint: .bottomTrailing
+                    )
+                )
                 .frame(width: 96, height: 96)
                 .overlay {
                     Text(previewInitials)
-                        .font(.title.weight(.medium))
-                        .foregroundStyle(.secondary)
+                        .font(.title.weight(.semibold))
+                        .foregroundStyle(colorScheme == .dark ? Palette.sky : Palette.bubbleDeep)
+                }
+                .overlay {
+                    Circle().strokeBorder(.white.opacity(0.32), lineWidth: 0.7)
                 }
                 .accessibilityHidden(true)
         }

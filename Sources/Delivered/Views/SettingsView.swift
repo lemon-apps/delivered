@@ -37,14 +37,14 @@ struct SettingsView: View {
                 } header: {
                     Text("Backup")
                 } footer: {
-                    Text("Export saves a zip with your voice memos, transcripts, typed messages, photos and contacts, plus a readable index. Restoring adds anything missing and never deletes what’s on this phone.")
+                    Text("Export saves a zip with your voice memos, transcripts, messages, photos, GIFs and people, plus a readable index. Restoring adds anything missing and never deletes what’s on this phone.")
                 }
 
                 Section("About") {
                     VStack(alignment: .leading, spacing: 6) {
                         Text("Delivered")
                             .font(.headline)
-                        Text("A private place to say things to someone who isn’t replying. No accounts, no servers, no analytics. Your words stay on this iPhone.")
+                        Text("A private place to say things to someone who isn’t replying. No accounts, no servers, no analytics. Your words and photos stay on this iPhone.")
                             .font(.footnote)
                             .foregroundStyle(.secondary)
                     }
@@ -58,6 +58,8 @@ struct SettingsView: View {
                     }
                 }
             }
+            .scrollContentBackground(.hidden)
+            .background(DeliveredBackground())
             .navigationTitle("Settings")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {

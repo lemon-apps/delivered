@@ -24,6 +24,12 @@ final class Message {
     /// True when a call, Siri, or locking stopped the recording early (Milestone 9).
     var wasInterrupted: Bool = false
 
+    /// File name inside Documents/Images for a photo or GIF; nil otherwise.
+    var imageFileName: String?
+    /// Pixel dimensions of the photo or GIF, for steady layout before it loads.
+    var imageWidth: Int = 0
+    var imageHeight: Int = 0
+
     var contact: Contact?
 
     init(
@@ -32,6 +38,9 @@ final class Message {
         text: String? = nil,
         transcript: String? = nil,
         wasInterrupted: Bool = false,
+        imageFileName: String? = nil,
+        imageWidth: Int = 0,
+        imageHeight: Int = 0,
         createdAt: Date = Date(),
         contact: Contact? = nil
     ) {
@@ -42,6 +51,9 @@ final class Message {
         self.text = text
         self.transcript = transcript
         self.wasInterrupted = wasInterrupted
+        self.imageFileName = imageFileName
+        self.imageWidth = imageWidth
+        self.imageHeight = imageHeight
         self.contact = contact
     }
 }

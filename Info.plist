@@ -4,5 +4,7 @@
 <dict>
 	<key>NSMicrophoneUsageDescription</key>
 	<string>Delivered uses the microphone only to record your voice memos. Recordings stay on this iPhone.</string>
+	<key>NSCameraUsageDescription</key>
+	<string>Delivered uses the camera only when you choose to take a photo to attach to a message. Photos stay on this iPhone.</string>
 </dict>
 </plist>

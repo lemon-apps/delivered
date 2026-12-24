@@ -53,6 +53,9 @@ extension Contact {
 }
 
 extension Message {
+    var isPhotoOrGIF: Bool { imageFileName != nil }
+    var isGIF: Bool { imageFileName.map(ImageFiles.isGIF(fileName:)) ?? false }
+
     /// What a message reads as in a list or search result.
     var previewText: String {
         if let text, !text.isEmpty { return text }
@@ -60,7 +63,14 @@ extension Message {
            !transcript.isEmpty {
             return transcript
         }
+        if imageFileName != nil { return isGIF ? "GIF" : "Photo" }
         if audioFileName != nil { return "Voice memo · \(durationText(duration))" }
         return ""
+    }
+
+    /// Aspect ratio for laying out a photo bubble, with a sensible fallback.
+    var imageAspectRatio: CGFloat {
+        guard imageWidth > 0, imageHeight > 0 else { return 4 / 3 }
+        return CGFloat(imageWidth) / CGFloat(imageHeight)
     }
 }

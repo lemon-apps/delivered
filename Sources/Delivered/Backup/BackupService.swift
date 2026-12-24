@@ -23,6 +23,7 @@ struct ImportSummary {
     var messagesAdded = 0
     var alreadyPresent = 0
     var skippedMissingAudio = 0
+    var skippedMissingImages = 0
     var skippedInvalid = 0
 
     var title: String {
@@ -50,6 +51,9 @@ struct ImportSummary {
         if skippedMissingAudio > 0 {
             text += "\n\(skippedMissingAudio) voice \(skippedMissingAudio == 1 ? "memo was" : "memos were") skipped because the audio file was missing from the export."
         }
+        if skippedMissingImages > 0 {
+            text += "\n\(skippedMissingImages) \(skippedMissingImages == 1 ? "photo was" : "photos were") skipped because the image file was missing from the export."
+        }
         if skippedInvalid > 0 {
             text += "\n\(skippedInvalid) \(skippedInvalid == 1 ? "entry was" : "entries were") skipped because \(skippedInvalid == 1 ? "it was" : "they were") incomplete or unreadable."
         }
@@ -70,7 +74,10 @@ struct ImportSummary {
 @MainActor
 enum BackupService {
     static let formatName = "delivered-export"
-    static let formatVersion = 1
+    /// v2 adds photos and GIFs (`image` in export.json, files under `images/`).
+    /// Older v1 exports still restore.
+    static let formatVersion = 2
+    static let oldestReadableVersion = 1
 
     // MARK: - Export
 
@@ -81,6 +88,7 @@ enum BackupService {
         var manifestContacts: [BackupContact] = []
         var photoEntries: [ZipArchive.Entry] = []
         var audioEntries: [ZipArchive.Entry] = []
+        var imageEntries: [ZipArchive.Entry] = []
 
         for contact in contacts {
             var photoPath: String?
@@ -102,6 +110,15 @@ enum BackupService {
                         audioEntries.append(.init(name: path, data: data))
                     }
                 }
+                var imagePath: String?
+                if let fileName = message.imageFileName {
+                    let url = ImageFiles.url(for: fileName)
+                    if let data = try? Data(contentsOf: url) {
+                        let path = "images/\(fileName)"
+                        imagePath = path
+                        imageEntries.append(.init(name: path, data: data))
+                    }
+                }
                 exportedMessages.append(BackupMessage(
                     id: message.id.uuidString,
                     createdAt: isoString(from: message.createdAt),
@@ -109,7 +126,8 @@ enum BackupService {
                     transcript: message.transcript,
                     audio: audioPath,
                     duration: message.duration,
-                    wasInterrupted: message.wasInterrupted
+                    wasInterrupted: message.wasInterrupted,
+                    image: imagePath
                 ))
             }
 
@@ -140,6 +158,7 @@ enum BackupService {
         ]
         entries.append(contentsOf: photoEntries)
         entries.append(contentsOf: audioEntries)
+        entries.append(contentsOf: imageEntries)
 
         let archive = ZipArchive.makeArchive(entries: entries)
 
@@ -169,7 +188,10 @@ enum BackupService {
               manifest.format == formatName else {
             throw BackupError.notAnExport
         }
-        guard manifest.version == formatVersion else {
+        guard manifest.version >= oldestReadableVersion else {
+            throw BackupError.unsupportedVersion(manifest.version)
+        }
+        guard manifest.version <= formatVersion else {
             throw BackupError.unsupportedVersion(manifest.version)
         }
 
@@ -182,6 +204,7 @@ enum BackupService {
 
         var summary = ImportSummary()
         try AudioFiles.prepareDirectory()
+        try ImageFiles.prepareDirectory()
 
         for exportedContact in manifest.contacts {
             guard let contactID = UUID(uuidString: exportedContact.id),
@@ -239,8 +262,38 @@ enum BackupService {
                     audioFileName = fileName
                 }
 
+                var imageFileName: String?
+                var imageWidth = 0
+                var imageHeight = 0
+                if let imagePath = exportedMessage.image {
+                    guard let imageData = entries[imagePath],
+                          ImageFiles.dimensions(for: imageData) != nil else {
+                        summary.skippedMissingImages += 1
+                        continue
+                    }
+                    let candidate = URL(fileURLWithPath: imagePath).lastPathComponent
+                    let ext = ImageFiles.fileExtension(for: candidate)
+                    let supported = ["gif", "jpg", "jpeg", "png"].contains(ext)
+                    let fileName = (isSafeFileName(candidate) && supported)
+                        ? candidate
+                        : ImageFiles.newFileName(extension: supported ? ext : (ImageFiles.isGIFData(imageData) ? "gif" : "jpg"))
+                    let destination = ImageFiles.url(for: fileName)
+                    do {
+                        try imageData.write(to: destination, options: .atomic)
+                    } catch {
+                        summary.skippedInvalid += 1
+                        continue
+                    }
+                    ImageFiles.protect(destination)
+                    imageFileName = fileName
+                    if let size = ImageFiles.dimensions(for: imageData) {
+                        imageWidth = size.width
+                        imageHeight = size.height
+                    }
+                }
+
                 let hasText = !(exportedMessage.text ?? "").isEmpty
-                guard audioFileName != nil || hasText else {
+                guard audioFileName != nil || imageFileName != nil || hasText else {
                     summary.skippedInvalid += 1
                     continue
                 }
@@ -251,6 +304,9 @@ enum BackupService {
                     text: exportedMessage.text,
                     transcript: exportedMessage.transcript,
                     wasInterrupted: exportedMessage.wasInterrupted,
+                    imageFileName: imageFileName,
+                    imageWidth: imageWidth,
+                    imageHeight: imageHeight,
                     createdAt: isoDate(from: exportedMessage.createdAt) ?? Date(),
                     contact: contact
                 )

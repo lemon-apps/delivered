@@ -24,7 +24,11 @@ enum Library {
     }
 
     private static func removeAudio(for message: Message) {
-        guard let fileName = message.audioFileName else { return }
-        try? FileManager.default.removeItem(at: AudioFiles.url(for: fileName))
+        if let fileName = message.audioFileName {
+            try? FileManager.default.removeItem(at: AudioFiles.url(for: fileName))
+        }
+        if let fileName = message.imageFileName {
+            ImageFiles.remove(fileName)
+        }
     }
 }

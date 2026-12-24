@@ -26,11 +26,11 @@ struct ContactRow: View {
                 if contact.isPinned {
                     Image(systemName: "pin.fill")
                         .font(.caption2)
-                        .foregroundStyle(.tertiary)
+                        .foregroundStyle(Palette.bubble.opacity(0.85))
                 }
             }
         }
-        .padding(.vertical, 4)
+        .padding(.vertical, 5)
         .accessibilityElement(children: .combine)
     }
 

@@ -1,8 +1,8 @@
 # Delivered
 
-A private place to say things to someone who isn't replying. Voice memos and typed messages to
-someone you carry with you — God, a parent who has passed, a friend who is gone. No replies, no
-AI, no accounts. Everything stays on your iPhone.
+A private place to say things to someone who isn't replying. Voice memos, typed messages, photos
+and GIFs to someone you carry with you — God, a parent who has passed, a friend who is gone. No
+replies, no AI, no accounts. Everything stays on your iPhone.
 
 This repository is currently private while the app is prepared for release.
 
@@ -38,16 +38,17 @@ See [docs/app-store/README.md](docs/app-store/README.md).
 ```
 Sources/Delivered/
   DeliveredApp.swift          app entry point
-  Models/                     SwiftData models: Contact, Message
+  Theme.swift                 blue palette, bubble shape, tinted background
+  Models/                     SwiftData models: Contact, Message (text, voice, photo/GIF)
   Audio/                      AudioFiles, ThreadModel (record, play, transcription trigger)
   Transcription/              on-device SpeechAnalyzer transcription
   Search/                     SearchIndex
-  Data/                       Library (deletes), ContactPhoto
-  Backup/                     zip export/restore and manifest format
-  Views/                      conversation list, thread, editor, settings, bubbles
+  Data/                       Library (deletes), ContactPhoto, ImageFiles (photo/GIF storage + decode)
+  Backup/                     zip export/restore and manifest format (v2 adds images/)
+  Views/                      conversation list, thread, composer, bubbles, photo viewer, camera, settings
   Assets.xcassets/            AppIcon (compiled by actool)
   PrivacyInfo.xcprivacy       privacy manifest
-Info.plist                    microphone purpose string
+Info.plist                    microphone + camera purpose strings
 xtool.yml                     bundle ID + Info.plist path
 design/                       icon source (AppIcon.svg, 1024 PNG)
 docs/screenshots/             milestone screenshots
@@ -57,4 +58,6 @@ docs/app-store/               listing, review notes, screenshots, submission che
 ## Privacy
 
 Delivered has no networking code, no accounts, no analytics, no ads, and no third-party
-dependencies. Voice memos, transcripts and messages live in the app's sandbox on the device.
+dependencies. Voice memos, transcripts, messages, photos and GIFs live in the app's sandbox on
+the device. Photos/GIFs are picked through the system photo/file pickers; the camera is only used
+when you choose Take Photo.

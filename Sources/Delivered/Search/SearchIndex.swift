@@ -45,6 +45,9 @@ enum SearchIndex {
         if let transcript = message.transcript, !transcript.isEmpty {
             parts.append(transcript)
         }
+        if let imageFileName = message.imageFileName {
+            parts.append(ImageFiles.isGIF(fileName: imageFileName) ? "gif animated photo" : "photo")
+        }
         parts.append(contentsOf: dateStrings(for: message.createdAt))
         return parts.joined(separator: "\n")
     }

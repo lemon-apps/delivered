@@ -1,5 +1,8 @@
+import PhotosUI
 import SwiftData
 import SwiftUI
+import UIKit
+import UniformTypeIdentifiers
 
 /// One thread: the conversation with a single contact.
 /// Messages come from SwiftData, so they survive closing and reopening the app.
@@ -13,6 +16,14 @@ struct ThreadView: View {
     @State private var showingSettings = false
     @State private var pendingDelete: Message?
     @State private var draft = ""
+    @FocusState private var composerFocused: Bool
+
+    @State private var pendingAttachments: [PendingAttachment] = []
+    @State private var processingCount = 0
+    @State private var photoItems: [PhotosPickerItem] = []
+    @State private var showPhotoPicker = false
+    @State private var showFileImporter = false
+    @State private var showCamera = false
 
     init(contact: Contact, focusMessageID: UUID? = nil) {
         self.contact = contact
@@ -26,7 +37,7 @@ struct ThreadView: View {
 
     var body: some View {
         messageList
-            .background(Color(.systemBackground))
+            .background(DeliveredBackground())
             .navigationTitle(contact.name)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -44,13 +55,13 @@ struct ThreadView: View {
                     Button {
                         showingSettings = true
                     } label: {
-                        Image(systemName: "ellipsis.circle")
+                        Image(systemName: "ellipsis")
                     }
                     .accessibilityLabel("Settings")
                 }
             }
             .safeAreaInset(edge: .bottom, spacing: 0) {
-                composer
+                composerArea
             }
             .alert("Delivered", isPresented: showingAlert) {
                 Button("OK", role: .cancel) { model.alertMessage = nil }
@@ -59,6 +70,31 @@ struct ThreadView: View {
             }
             .sheet(isPresented: $showingSettings) {
                 SettingsView()
+            }
+            .photosPicker(
+                isPresented: $showPhotoPicker,
+                selection: $photoItems,
+                maxSelectionCount: 5,
+                selectionBehavior: .ordered,
+                matching: .images,
+                preferredItemEncoding: .current,
+                photoLibrary: .shared()
+            )
+            .onChange(of: photoItems) { _, items in
+                loadPhotoItems(items)
+            }
+            .fileImporter(
+                isPresented: $showFileImporter,
+                allowedContentTypes: [.image],
+                allowsMultipleSelection: true
+            ) { result in
+                handleFileImport(result)
+            }
+            .sheet(isPresented: $showCamera) {
+                CameraPicker { data in
+                    addSingleImage(data)
+                }
+                .ignoresSafeArea()
             }
     }
 
@@ -87,20 +123,21 @@ struct ThreadView: View {
                     LazyVStack(alignment: .trailing, spacing: 10) {
                         ForEach(messages) { message in
                             bubble(for: message)
-                                .padding(3)
+                                .id(message.id)
                                 .overlay {
                                     if message.id == focusMessageID {
-                                        RoundedRectangle(cornerRadius: 21, style: .continuous)
-                                            .stroke(Palette.bubble.opacity(0.55), lineWidth: 2)
+                                        RoundedRectangle(cornerRadius: 22, style: .continuous)
+                                            .stroke(Palette.bubble.opacity(0.6), lineWidth: 2)
                                     }
                                 }
-                                .id(message.id)
+                                .padding(3)
                         }
                     }
-                    .padding(.horizontal, 14)
+                    .padding(.horizontal, 12)
                     .padding(.vertical, 16)
                 }
             }
+            .defaultScrollAnchor(.bottom)
             .scrollDismissesKeyboard(.interactively)
             .task {
                 model.transcribeMissing(in: messages, context: context)
@@ -119,8 +156,20 @@ struct ThreadView: View {
                 // While the keyboard is up, keep the latest bubble in view.
                 scrollToNewest(proxy, animated: false)
             }
+            .onChange(of: pendingAttachments.count) { _, _ in
+                scrollToNewest(proxy)
+            }
+            .onChange(of: composerFocused) { _, focused in
+                guard focused else { return }
+                Task { @MainActor in
+                    try? await Task.sleep(for: .milliseconds(120))
+                    scrollToNewest(proxy)
+                }
+            }
             .alert(
-                pendingDelete?.text == nil ? "Delete this memo?" : "Delete this message?",
+                pendingDelete?.imageFileName != nil
+                    ? (pendingDelete?.isGIF == true ? "Delete this GIF?" : "Delete this photo?")
+                    : (pendingDelete?.audioFileName != nil ? "Delete this memo?" : "Delete this message?"),
                 isPresented: deleteIsPresented,
                 presenting: pendingDelete
             ) { message in
@@ -136,7 +185,11 @@ struct ThreadView: View {
 
     @ViewBuilder
     private func bubble(for message: Message) -> some View {
-        if let text = message.text, !text.isEmpty {
+        if let fileName = message.imageFileName {
+            PhotoBubble(message: message, fileName: fileName) {
+                pendingDelete = message
+            }
+        } else if let text = message.text, !text.isEmpty {
             TextBubble(message: message, text: text) {
                 pendingDelete = message
             }
@@ -164,7 +217,7 @@ struct ThreadView: View {
     private func scrollToNewest(_ proxy: ScrollViewProxy, animated: Bool = true) {
         guard let newest = messages.last else { return }
         if animated {
-            withAnimation(.easeOut(duration: 0.2)) {
+            withAnimation(.snappy(duration: 0.28)) {
                 proxy.scrollTo(newest.id, anchor: .bottom)
             }
         } else {
@@ -177,16 +230,21 @@ struct ThreadView: View {
             Text("Say it out loud.")
                 .font(.title3.weight(.medium))
                 .foregroundStyle(.secondary)
-            Text("Tap the microphone or type a message.")
+            Text("Record a voice memo, type a message, or add a photo.")
                 .font(.subheadline)
                 .foregroundStyle(.tertiary)
+                .multilineTextAlignment(.center)
         }
         .frame(maxWidth: .infinity)
+        .padding(.horizontal, 32)
         .padding(.top, 160)
     }
 
     private func deleteExplanation(for message: Message) -> String {
-        if message.text == nil {
+        if message.imageFileName != nil {
+            return "\(message.isGIF ? "This GIF" : "This photo") will be removed. This can’t be undone."
+        }
+        if message.audioFileName != nil {
             return "The recording and its transcript will be removed. This can’t be undone."
         }
         return "This message will be removed. This can’t be undone."
@@ -201,90 +259,447 @@ struct ThreadView: View {
 
     // MARK: - Composer
 
+    private var isProcessing: Bool { processingCount > 0 }
+
     private var canSend: Bool {
-        !draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+        guard !isProcessing else { return false }
+        return !pendingAttachments.isEmpty
+            || !draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
     }
 
-    private var composer: some View {
-        HStack(alignment: .bottom, spacing: 8) {
-            if model.isRecording {
-                HStack(spacing: 8) {
-                    Circle()
-                        .fill(Palette.bubble)
-                        .frame(width: 8, height: 8)
-                    Text("Recording")
-                        .font(.subheadline.weight(.medium))
-                        .foregroundStyle(Palette.bubble)
-                    Text(durationText(model.recordingElapsed))
-                        .font(.subheadline.monospacedDigit())
-                        .foregroundStyle(.secondary)
+    private var composerArea: some View {
+        GlassEffectContainer(spacing: 10) {
+            VStack(spacing: 10) {
+                if !pendingAttachments.isEmpty {
+                    attachmentTrayRow
                 }
-                .frame(maxWidth: .infinity, minHeight: 40, alignment: .leading)
-                .accessibilityElement(children: .combine)
-                .accessibilityLabel("Recording, \(durationText(model.recordingElapsed))")
-            } else {
-                TextField("Message", text: $draft, axis: .vertical)
-                    .lineLimit(1...4)
-                    .textFieldStyle(.plain)
-                    .padding(.horizontal, 14)
-                    .padding(.vertical, 9)
-                    .background(
-                        Color(.secondarySystemBackground),
-                        in: RoundedRectangle(cornerRadius: 20, style: .continuous)
-                    )
-                    .frame(minHeight: 40)
-                    .accessibilityLabel("Message")
-            }
-
-            if model.isRecording {
-                circleButton(symbol: "stop.fill", label: "Stop recording") {
-                    Task { await model.toggleRecording(for: contact, in: context) }
-                }
-            } else if canSend {
-                circleButton(symbol: "arrow.up", label: "Send message") {
-                    sendTypedMessage()
-                }
-            } else {
-                circleButton(symbol: "mic.fill", label: "Record voice memo") {
-                    Task { await model.toggleRecording(for: contact, in: context) }
-                }
+                composerBar
             }
         }
         .padding(.horizontal, 12)
-        .padding(.vertical, 8)
-        .background(.bar)
-        .overlay(alignment: .top) { Divider() }
+        .padding(.top, 8)
+        .padding(.bottom, 6)
+        .animation(.snappy(duration: 0.28), value: model.isRecording)
+        .animation(.snappy(duration: 0.28), value: pendingAttachments.count)
+        .animation(.snappy(duration: 0.28), value: canSend)
+        .animation(.snappy(duration: 0.28), value: isProcessing)
     }
 
-    private func circleButton(symbol: String, label: String, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            ZStack {
-                Circle()
-                    .fill(Palette.bubble)
-                    .frame(width: 42, height: 42)
-                Image(systemName: symbol)
-                    .font(.system(size: 17, weight: .semibold))
-                    .foregroundStyle(Palette.onBubble)
+    private var composerBar: some View {
+        HStack(alignment: .bottom, spacing: 8) {
+            if model.isRecording {
+                recordingPill
+                trailingButton
+            } else {
+                attachmentMenu
+                messageField
+                trailingButton
             }
-            .frame(width: 44, height: 44)
+        }
+    }
+
+    private var attachmentTrayRow: some View {
+        HStack {
+            HStack(spacing: 8) {
+                ForEach(pendingAttachments) { attachment in
+                    pendingThumbnail(attachment)
+                }
+            }
+            .padding(8)
+            .glassEffect(.regular, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
+            Spacer(minLength: 0)
+        }
+        .transition(.move(edge: .bottom).combined(with: .opacity))
+    }
+
+    private func pendingThumbnail(_ attachment: PendingAttachment) -> some View {
+        ZStack(alignment: .topTrailing) {
+            PendingThumbnail(data: attachment.thumbnail)
+                .frame(width: 56, height: 56)
+                .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+                .overlay(alignment: .bottomLeading) {
+                    if attachment.isGIF {
+                        Text("GIF")
+                            .font(.system(size: 9, weight: .bold))
+                            .foregroundStyle(.white)
+                            .padding(.horizontal, 5)
+                            .padding(.vertical, 2)
+                            .background(.black.opacity(0.55), in: Capsule())
+                            .padding(4)
+                    }
+                }
+
+            Button {
+                withAnimation(.snappy(duration: 0.25)) {
+                    pendingAttachments.removeAll { $0.id == attachment.id }
+                }
+            } label: {
+                Image(systemName: "xmark")
+                    .font(.system(size: 9, weight: .bold))
+                    .foregroundStyle(.white)
+                    .frame(width: 20, height: 20)
+                    .background(.black.opacity(0.68), in: Circle())
+            }
+            .buttonStyle(.plain)
+            .offset(x: 5, y: -5)
+            .accessibilityLabel("Remove attachment")
+        }
+    }
+
+    private var attachmentMenu: some View {
+        Menu {
+            Button {
+                showPhotoPicker = true
+            } label: {
+                Label("Photos", systemImage: "photo.on.rectangle")
+            }
+
+            if UIImagePickerController.isSourceTypeAvailable(.camera) {
+                Button {
+                    showCamera = true
+                } label: {
+                    Label("Take Photo", systemImage: "camera")
+                }
+            }
+
+            Button {
+                showFileImporter = true
+            } label: {
+                Label("Choose File", systemImage: "folder")
+            }
+        } label: {
+            Image(systemName: "plus")
+                .font(.system(size: 18, weight: .semibold))
+                .foregroundStyle(.primary)
+                .frame(width: 42, height: 42)
+                .contentShape(Circle())
         }
         .buttonStyle(.plain)
-        .accessibilityLabel(label)
+        .glassEffect(.regular.interactive(), in: .circle)
+        .accessibilityLabel("Add photo or GIF")
     }
 
-    private func sendTypedMessage() {
-        let text = draft.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !text.isEmpty else { return }
+    private var messageField: some View {
+        TextField("Message", text: $draft, axis: .vertical)
+            .lineLimit(1...5)
+            .textFieldStyle(.plain)
+            .focused($composerFocused)
+            .submitLabel(.send)
+            .onSubmit {
+                if canSend { send() }
+            }
+            .padding(.horizontal, 16)
+            .padding(.vertical, 10)
+            .frame(maxWidth: .infinity, minHeight: 42, alignment: .leading)
+            .glassEffect(.regular, in: .capsule)
+            .accessibilityLabel("Message")
+    }
 
-        let message = Message(text: text, createdAt: Date(), contact: contact)
-        context.insert(message)
+    private var recordingPill: some View {
+        HStack(spacing: 8) {
+            Circle()
+                .fill(.red)
+                .frame(width: 9, height: 9)
+            Text("Recording")
+                .font(.subheadline.weight(.semibold))
+            Text(durationText(model.recordingElapsed))
+                .font(.subheadline.monospacedDigit())
+                .foregroundStyle(.secondary)
+            Spacer(minLength: 0)
+        }
+        .padding(.horizontal, 16)
+        .frame(maxWidth: .infinity, minHeight: 42, alignment: .leading)
+        .glassEffect(.regular, in: .capsule)
+        .accessibilityElement(children: .combine)
+        .accessibilityLabel("Recording, \(durationText(model.recordingElapsed))")
+    }
+
+    @ViewBuilder
+    private var trailingButton: some View {
+        if model.isRecording {
+            Button {
+                Task { await model.toggleRecording(for: contact, in: context) }
+            } label: {
+                Image(systemName: "stop.fill")
+                    .font(.system(size: 15, weight: .bold))
+                    .foregroundStyle(.white)
+                    .frame(width: 42, height: 42)
+                    .contentShape(Circle())
+            }
+            .buttonStyle(.plain)
+            .glassEffect(.regular.tint(.red).interactive(), in: .circle)
+            .accessibilityLabel("Stop recording")
+        } else if isProcessing {
+            ProgressView()
+                .frame(width: 42, height: 42)
+                .glassEffect(.regular, in: .circle)
+                .accessibilityLabel("Preparing attachment")
+        } else if canSend {
+            Button {
+                send()
+            } label: {
+                Image(systemName: "arrow.up")
+                    .font(.system(size: 18, weight: .bold))
+                    .foregroundStyle(.white)
+                    .frame(width: 42, height: 42)
+                    .contentShape(Circle())
+            }
+            .buttonStyle(.plain)
+            .glassEffect(.regular.tint(Palette.bubble).interactive(), in: .circle)
+            .accessibilityLabel("Send message")
+            .transition(.scale.combined(with: .opacity))
+        } else {
+            Button {
+                Task { await model.toggleRecording(for: contact, in: context) }
+            } label: {
+                Image(systemName: "mic.fill")
+                    .font(.system(size: 16, weight: .semibold))
+                    .foregroundStyle(Palette.bubble)
+                    .frame(width: 42, height: 42)
+                    .contentShape(Circle())
+            }
+            .buttonStyle(.plain)
+            .glassEffect(.regular.interactive(), in: .circle)
+            .accessibilityLabel("Record voice memo")
+            .transition(.scale.combined(with: .opacity))
+        }
+    }
+
+    // MARK: - Picking photos, GIFs and files
+
+    @MainActor
+    private func loadPhotoItems(_ items: [PhotosPickerItem]) {
+        guard !items.isEmpty else { return }
+        processingCount += 1
+        Task { @MainActor in
+            defer {
+                processingCount = max(0, processingCount - 1)
+                photoItems = []
+            }
+            var newOnes: [PendingAttachment] = []
+            var failed = false
+            for item in items {
+                guard let data = try? await item.loadTransferable(type: Data.self) else {
+                    failed = true
+                    continue
+                }
+                if let processed = await processImageData(data) {
+                    newOnes.append(PendingAttachment(processed: processed))
+                } else {
+                    failed = true
+                }
+            }
+            appendPending(newOnes)
+            if failed {
+                model.alertMessage = "One of those photos couldn’t be added. Try another one."
+            }
+        }
+    }
+
+    private func addSingleImage(_ data: Data) {
+        processingCount += 1
+        Task { @MainActor in
+            defer { processingCount = max(0, processingCount - 1) }
+            if let processed = await processImageData(data) {
+                appendPending([PendingAttachment(processed: processed)])
+            } else {
+                model.alertMessage = "That photo couldn’t be added. Try again."
+            }
+        }
+    }
+
+    private func handleFileImport(_ result: Result<[URL], Error>) {
+        switch result {
+        case .failure(let error):
+            if (error as NSError).code != NSUserCancelledError {
+                model.alertMessage = "That file couldn’t be opened."
+            }
+        case .success(let urls):
+            guard !urls.isEmpty else { return }
+            processingCount += 1
+            Task { @MainActor in
+                defer { processingCount = max(0, processingCount - 1) }
+                var newOnes: [PendingAttachment] = []
+                var failed = false
+                for url in urls.prefix(5) {
+                    let processed = await Task.detached(priority: .userInitiated) { () -> ImageFiles.Processed? in
+                        let scoped = url.startAccessingSecurityScopedResource()
+                        defer { if scoped { url.stopAccessingSecurityScopedResource() } }
+                        guard let data = try? Data(contentsOf: url) else { return nil }
+                        return ImageFiles.process(data: data)
+                    }.value
+                    if let processed {
+                        newOnes.append(PendingAttachment(processed: processed))
+                    } else {
+                        failed = true
+                    }
+                }
+                appendPending(newOnes)
+                if failed {
+                    model.alertMessage = "One of those files couldn’t be added. Try a photo or GIF."
+                }
+            }
+        }
+    }
+
+    private func processImageData(_ data: Data) async -> ImageFiles.Processed? {
+        await Task.detached(priority: .userInitiated) {
+            ImageFiles.process(data: data)
+        }.value
+    }
+
+    @MainActor
+    private func appendPending(_ items: [PendingAttachment]) {
+        guard !items.isEmpty else { return }
+        let room = max(0, 5 - pendingAttachments.count)
+        guard room > 0 else {
+            model.alertMessage = "You can attach up to 5 photos or GIFs at a time."
+            return
+        }
+        withAnimation(.snappy(duration: 0.28)) {
+            pendingAttachments.append(contentsOf: items.prefix(room))
+        }
+        if items.count > room {
+            model.alertMessage = "You can attach up to 5 photos or GIFs at a time."
+        }
+    }
+
+    private func send() {
+        let text = draft.trimmingCharacters(in: .whitespacesAndNewlines)
+        let attachments = pendingAttachments
+        guard !text.isEmpty || !attachments.isEmpty else { return }
+
+        let baseDate = Date()
+        var created: [Message] = []
+        var writtenFiles: [String] = []
+
         do {
+            if !attachments.isEmpty {
+                try ImageFiles.prepareDirectory()
+            }
+            for (index, attachment) in attachments.enumerated() {
+                let fileName = ImageFiles.newFileName(extension: attachment.fileExtension)
+                let url = ImageFiles.url(for: fileName)
+                try attachment.data.write(to: url, options: .atomic)
+                ImageFiles.protect(url)
+                writtenFiles.append(fileName)
+                let message = Message(
+                    imageFileName: fileName,
+                    imageWidth: attachment.width,
+                    imageHeight: attachment.height,
+                    createdAt: baseDate.addingTimeInterval(Double(index) * 0.001),
+                    contact: contact
+                )
+                context.insert(message)
+                created.append(message)
+            }
+            if !text.isEmpty {
+                let message = Message(
+                    text: text,
+                    createdAt: baseDate.addingTimeInterval(Double(attachments.count) * 0.001),
+                    contact: contact
+                )
+                context.insert(message)
+                created.append(message)
+            }
             try context.save()
-            draft = ""
+            withAnimation(.snappy(duration: 0.28)) {
+                pendingAttachments.removeAll()
+                draft = ""
+            }
         } catch {
-            context.delete(message)
+            for message in created {
+                context.delete(message)
+            }
+            for fileName in writtenFiles {
+                ImageFiles.remove(fileName)
+            }
             model.alertMessage = "That message could not be saved: \(error.localizedDescription)"
         }
+    }
+}
+
+private struct PendingAttachment: Identifiable {
+    let id = UUID()
+    let data: Data
+    let thumbnail: Data?
+    let fileExtension: String
+    let width: Int
+    let height: Int
+    let isGIF: Bool
+
+    init(processed: ImageFiles.Processed) {
+        data = processed.data
+        thumbnail = processed.thumbnail
+        fileExtension = processed.fileExtension
+        width = processed.width
+        height = processed.height
+        isGIF = processed.isGIF
+    }
+}
+
+// MARK: - Photo and GIF bubble
+
+struct PhotoBubble: View {
+    let message: Message
+    let fileName: String
+    let onDelete: () -> Void
+
+    private var size: CGSize {
+        let maxWidth: CGFloat = 240
+        let maxHeight: CGFloat = 300
+        let aspect = max(message.imageAspectRatio, 0.05)
+        var width = maxWidth
+        var height = width / aspect
+        if height > maxHeight {
+            height = maxHeight
+            width = height * aspect
+        }
+        return CGSize(width: max(72, width), height: max(72, height))
+    }
+
+    var body: some View {
+        AttachmentImage(fileName: fileName)
+            .frame(width: size.width, height: size.height)
+            .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
+            .overlay {
+                RoundedRectangle(cornerRadius: 20, style: .continuous)
+                    .strokeBorder(.white.opacity(0.35), lineWidth: 0.8)
+            }
+            .shadow(color: .black.opacity(0.14), radius: 9, y: 3)
+            .overlay(alignment: .topLeading) {
+                if message.isGIF {
+                    badge("GIF")
+                }
+            }
+            .overlay(alignment: .bottomTrailing) {
+                Text(message.createdAt, style: .time)
+                    .font(.caption2.weight(.medium))
+                    .foregroundStyle(.white)
+                    .padding(.horizontal, 7)
+                    .padding(.vertical, 3.5)
+                    .background(.black.opacity(0.45), in: Capsule())
+                    .padding(8)
+            }
+            .contextMenu {
+                Button(role: .destructive, action: onDelete) {
+                    Label(message.isGIF ? "Delete GIF" : "Delete Photo", systemImage: "trash")
+                }
+            }
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(message.isGIF ? "GIF" : "Photo")
+            .accessibilityValue(message.createdAt.formatted(date: .omitted, time: .shortened))
+            .accessibilityAddTraits(.isImage)
+    }
+
+    private func badge(_ text: String) -> some View {
+        Text(text)
+            .font(.caption2.weight(.bold))
+            .foregroundStyle(.white)
+            .padding(.horizontal, 7)
+            .padding(.vertical, 3.5)
+            .background(.black.opacity(0.45), in: Capsule())
+            .padding(8)
     }
 }
 
@@ -336,7 +751,7 @@ struct VoiceBubble: View {
 
                 // Tapping the rest of the bubble shows or hides the transcript.
                 Button {
-                    withAnimation(.easeInOut(duration: 0.15)) {
+                    withAnimation(.snappy(duration: 0.2)) {
                         isExpanded.toggle()
                     }
                 } label: {
@@ -361,7 +776,7 @@ struct VoiceBubble: View {
                 .accessibilityHint("Double tap to show or hide the transcript")
             }
             .foregroundStyle(Palette.onBubble)
-            .background(Palette.bubble, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+            .background(BubbleBackground())
             .contextMenu {
                 Button(role: .destructive, action: onDelete) {
                     Label("Delete Memo", systemImage: "trash")
@@ -392,12 +807,10 @@ struct VoiceBubble: View {
         .font(.subheadline)
         .multilineTextAlignment(.leading)
         .fixedSize(horizontal: false, vertical: true)
-        .padding(.horizontal, 12)
-        .padding(.vertical, 8)
-        .background(
-            Palette.bubble.opacity(0.14),
-            in: RoundedRectangle(cornerRadius: 14, style: .continuous)
-        )
+        .padding(.horizontal, 14)
+        .padding(.vertical, 10)
+        .frame(maxWidth: 310, alignment: .leading)
+        .glassEffect(.regular, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
     }
 }
 
@@ -417,11 +830,11 @@ struct TextBubble: View {
                 .fixedSize(horizontal: false, vertical: true)
             Text(message.createdAt, style: .time)
                 .font(.caption2)
-                .foregroundStyle(Palette.onBubble.opacity(0.75))
+                .foregroundStyle(Palette.onBubble.opacity(0.78))
         }
         .padding(.horizontal, 14)
         .padding(.vertical, 9)
-        .background(Palette.bubble, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+        .background(BubbleBackground())
         .contextMenu {
             Button(role: .destructive, action: onDelete) {
                 Label("Delete Message", systemImage: "trash")
