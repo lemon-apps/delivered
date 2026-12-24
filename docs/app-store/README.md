@@ -23,11 +23,11 @@ steps".
 
 Screenshot set (in order):
 
-1. `01-conversations.png` — list with three people, photo/initials, previews, floating glass search
-2. `02-thread-and-transcript.png` — iMessage-blue bubbles, voice memo + transcript, typed message, photo
+1. `01-conversations.png` — list with God, Dad, My Love 💙 and Universe (original light/star artwork, photo, initials), previews, floating glass search
+2. `02-thread-and-transcript.png` — iMessage-blue bubbles, voice memo + transcript, typed message, photo; voice-memo bars inside the wide composer capsule
 3. `03-search.png` — search for “garden”
 4. `04-backup.png` — Settings: Export Everything / Restore from Export
-5. `05-recording.png` — recording state in the floating glass composer
+5. `05-recording.png` — recording in the floating glass composer, shown in dark mode
 
 ## Your steps
 

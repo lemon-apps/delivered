@@ -1,7 +1,7 @@
 # Delivered
 
-A private place to say things to someone who isn't replying. Voice memos, typed messages, photos
-and GIFs to someone you carry with you — God, a parent who has passed, a friend who is gone. No
+A private place to say things to someone who isn't replying. Voice memos, typed messages, and
+photos to someone you carry with you — God, a parent who has passed, a friend who is gone. No
 replies, no AI, no accounts. Everything stays on your iPhone.
 
 This repository is currently private while the app is prepared for release.

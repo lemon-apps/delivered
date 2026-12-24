@@ -289,11 +289,9 @@ struct ThreadView: View {
         HStack(alignment: .bottom, spacing: 8) {
             if model.isRecording {
                 recordingPill
-                trailingButton
             } else {
                 attachmentMenu
                 messageField
-                trailingButton
             }
         }
     }
@@ -380,19 +378,65 @@ struct ThreadView: View {
     }
 
     private var messageField: some View {
-        TextField("Message", text: $draft, axis: .vertical)
-            .lineLimit(1...5)
-            .textFieldStyle(.plain)
-            .focused($composerFocused)
-            .submitLabel(.send)
-            .onSubmit {
-                if canSend { send() }
+        HStack(alignment: .bottom, spacing: 0) {
+            TextField("Message", text: $draft, axis: .vertical)
+                .lineLimit(1...5)
+                .textFieldStyle(.plain)
+                .focused($composerFocused)
+                .submitLabel(.send)
+                .onSubmit {
+                    if canSend { send() }
+                }
+                .padding(.leading, 16)
+                .padding(.trailing, 4)
+                .padding(.vertical, 10)
+                .frame(maxWidth: .infinity, minHeight: 42, alignment: .leading)
+                .accessibilityLabel("Message")
+
+            fieldAccessory
+                .frame(width: 42, height: 42)
+        }
+        .frame(maxWidth: .infinity, minHeight: 42, alignment: .leading)
+        .glassEffect(.regular, in: .capsule)
+    }
+
+    @ViewBuilder
+    private var fieldAccessory: some View {
+        if isProcessing {
+            ProgressView()
+                .frame(width: 42, height: 42)
+                .accessibilityLabel("Preparing attachment")
+        } else if canSend {
+            Button {
+                send()
+            } label: {
+                Image(systemName: "arrow.up")
+                    .font(.system(size: 16, weight: .bold))
+                    .foregroundStyle(.white)
+                    .frame(width: 34, height: 34)
+                    .background(Palette.bubbleGradient, in: Circle())
+                    .overlay {
+                        Circle().strokeBorder(.white.opacity(0.26), lineWidth: 0.6)
+                    }
+                    .shadow(color: Palette.bubbleDeep.opacity(0.28), radius: 4, y: 1)
+                    .frame(width: 42, height: 42)
+                    .contentShape(Circle())
             }
-            .padding(.horizontal, 16)
-            .padding(.vertical, 10)
-            .frame(maxWidth: .infinity, minHeight: 42, alignment: .leading)
-            .glassEffect(.regular, in: .capsule)
-            .accessibilityLabel("Message")
+            .buttonStyle(.plain)
+            .accessibilityLabel("Send message")
+            .transition(.scale.combined(with: .opacity))
+        } else {
+            Button {
+                Task { await model.toggleRecording(for: contact, in: context) }
+            } label: {
+                VoiceMemoGlyph(color: Palette.bubble)
+                    .frame(width: 42, height: 42)
+                    .contentShape(Circle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("Record voice memo")
+            .transition(.scale.combined(with: .opacity))
+        }
     }
 
     private var recordingPill: some View {
@@ -406,61 +450,28 @@ struct ThreadView: View {
                 .font(.subheadline.monospacedDigit())
                 .foregroundStyle(.secondary)
             Spacer(minLength: 0)
-        }
-        .padding(.horizontal, 16)
-        .frame(maxWidth: .infinity, minHeight: 42, alignment: .leading)
-        .glassEffect(.regular, in: .capsule)
-        .accessibilityElement(children: .combine)
-        .accessibilityLabel("Recording, \(durationText(model.recordingElapsed))")
-    }
-
-    @ViewBuilder
-    private var trailingButton: some View {
-        if model.isRecording {
             Button {
                 Task { await model.toggleRecording(for: contact, in: context) }
             } label: {
                 Image(systemName: "stop.fill")
-                    .font(.system(size: 15, weight: .bold))
+                    .font(.system(size: 13, weight: .bold))
                     .foregroundStyle(.white)
+                    .frame(width: 34, height: 34)
+                    .background(Color.red.gradient, in: Circle())
+                    .overlay {
+                        Circle().strokeBorder(.white.opacity(0.24), lineWidth: 0.6)
+                    }
+                    .shadow(color: Color.red.opacity(0.25), radius: 4, y: 1)
                     .frame(width: 42, height: 42)
                     .contentShape(Circle())
             }
             .buttonStyle(.plain)
-            .glassEffect(.regular.tint(.red).interactive(), in: .circle)
             .accessibilityLabel("Stop recording")
-        } else if isProcessing {
-            ProgressView()
-                .frame(width: 42, height: 42)
-                .glassEffect(.regular, in: .circle)
-                .accessibilityLabel("Preparing attachment")
-        } else if canSend {
-            Button {
-                send()
-            } label: {
-                Image(systemName: "arrow.up")
-                    .font(.system(size: 18, weight: .bold))
-                    .foregroundStyle(.white)
-                    .frame(width: 42, height: 42)
-                    .contentShape(Circle())
-            }
-            .buttonStyle(.plain)
-            .glassEffect(.regular.tint(Palette.bubble).interactive(), in: .circle)
-            .accessibilityLabel("Send message")
-            .transition(.scale.combined(with: .opacity))
-        } else {
-            Button {
-                Task { await model.toggleRecording(for: contact, in: context) }
-            } label: {
-                VoiceMemoGlyph(color: Palette.bubble)
-                    .frame(width: 42, height: 42)
-                    .contentShape(Circle())
-            }
-            .buttonStyle(.plain)
-            .glassEffect(.regular.interactive(), in: .circle)
-            .accessibilityLabel("Record voice memo")
-            .transition(.scale.combined(with: .opacity))
         }
+        .padding(.leading, 18)
+        .padding(.trailing, 2)
+        .frame(maxWidth: .infinity, minHeight: 42, alignment: .leading)
+        .glassEffect(.regular, in: .capsule)
     }
 
     // MARK: - Picking photos, GIFs and files
