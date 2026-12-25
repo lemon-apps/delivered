@@ -29,8 +29,8 @@ How to test:
      the first time). Camera photos keep their portrait/landscape orientation.
    - Choose File opens the system file picker for image files.
    Tap the small × on a thumbnail to remove it before sending. Up to 5 photos at a time.
-   Tapping a sent photo opens a full-screen viewer with pinch-to-zoom, double-tap zoom and drag
-   to pan.
+   Tapping a sent photo opens a full-screen viewer with pinch-to-zoom, double-tap zoom, drag
+   to pan, and swipe down to dismiss.
 6. Tapping the gray voice-memo bars inside the message field starts recording; a live waveform,
    timer, cancel (×) and red stop button appear inside the same capsule. Cancel discards; stop
    saves. Calls/Siri/locking/backgrounding stop and save a partial memo labeled “Interrupted”.
@@ -38,7 +38,8 @@ How to test:
    sheet (includes audio, transcripts, messages, photos and avatars); Restore from Export brings
    it back. The Settings sheet also links to Support and Privacy Policy (opens Safari).
 8. Search at the top of the main screen finds words in transcripts, typed messages, names, and
-   dates (for example “December 23”).
+   dates (for example “December 23”). Messages in a thread are grouped by day with small centered
+   date separators (“Today”, “Yesterday”, or the date).
 9. Long-press a person for Edit, Pin, or Delete. Long-press a typed message, a transcript, a
    voice memo, or a photo to copy that item or delete it; every delete asks for confirmation.
    Swipe left on a person to Pin (orange) or Delete (red); a full swipe goes to Delete with

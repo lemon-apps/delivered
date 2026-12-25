@@ -46,7 +46,8 @@ Delivered feels at home on iPhone: Liquid Glass chrome, iMessage-blue bubbles, a
 | **Talk** | Record voice memos with one tap, or type in the same thread. Voice memos show a live waveform while recording and a scrubbable waveform with progress during playback. |
 | **Read** | On supported devices, voice memos are transcribed on your iPhone. Transcripts open by default — tap the chevron to collapse or expand one. |
 | **Find** | Search across memos, transcripts, messages, names and dates. |
-| **Share** | Attach photos from your library, take a photo, or choose an image file. Tap a photo to open a full-screen viewer with pinch-to-zoom, double-tap zoom and drag to pan. |
+| **Share** | Attach photos from your library, take a photo, or choose an image file. Tap a photo to open a full-screen viewer with pinch-to-zoom, double-tap zoom and drag to pan; swipe down to dismiss. |
+| **Keep the thread clear** | Messages are grouped by day with small centered date separators, like Messages — Today, Yesterday, or the date. |
 | **Copy or delete one** | Long-press a typed message, a transcript, a voice memo, or a photo to copy that item or delete it. Deletes always ask for confirmation. |
 | **Gather** | Select messages to **Copy** their text and transcripts in order — oldest to newest, separated by line breaks — ready to paste into another app. Delete selected items with a confirmation first. |
 | **Make it yours** | Add a photo, or tap the emoji field to open the **emoji keyboard** and choose any emoji with a background color for a contact avatar, just like Contacts. Initials are the fallback. |

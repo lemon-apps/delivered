@@ -14,18 +14,18 @@
   <rect width="1024" height="1024" fill="#FFFFFF"/>
 
   <!-- soft shadow beneath the blue bubble -->
-  <path d="M 312 212 H 712 A 160 160 0 0 1 872 372 V 756 A 56 56 0 0 1 816 812 H 312 A 160 160 0 0 1 152 652 V 372 A 160 160 0 0 1 312 212 Z"
+  <path d="M 328 192 H 696 A 176 176 0 0 1 872 368 V 778 A 54 54 0 0 1 818 832 H 328 A 176 176 0 0 1 152 656 V 368 A 176 176 0 0 1 328 192 Z"
         fill="#0A63D6" fill-opacity="0.22" filter="url(#soft)" transform="translate(0 20)"/>
 
   <!-- solid blue message bubble matching the app's bubble shape -->
-  <path d="M 312 212 H 712 A 160 160 0 0 1 872 372 V 756 A 56 56 0 0 1 816 812 H 312 A 160 160 0 0 1 152 652 V 372 A 160 160 0 0 1 312 212 Z"
+  <path d="M 328 192 H 696 A 176 176 0 0 1 872 368 V 778 A 54 54 0 0 1 818 832 H 328 A 176 176 0 0 1 152 656 V 368 A 176 176 0 0 1 328 192 Z"
         fill="url(#bubble)"/>
 
   <!-- five white voice-memo bars: middle longest, outside smallest -->
   <g stroke="#FFFFFF" stroke-width="60" stroke-linecap="round" fill="none">
     <line x1="324" y1="483" x2="324" y2="541"/>
     <line x1="418" y1="436" x2="418" y2="588"/>
-    <line x1="512" y1="390" x2="512" y2="634"/>
+    <line x1="512" y1="372" x2="512" y2="652"/>
     <line x1="606" y1="436" x2="606" y2="588"/>
     <line x1="700" y1="483" x2="700" y2="541"/>
   </g>

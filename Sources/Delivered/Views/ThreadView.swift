@@ -197,7 +197,21 @@ struct ThreadView: View {
                     emptyState
                 } else {
                     LazyVStack(alignment: .trailing, spacing: 10) {
-                        ForEach(messages) { message in
+                        ForEach(Array(messages.enumerated()), id: \.element.id) { index, message in
+                            if index == 0
+                                || !Calendar.current.isDate(
+                                    message.createdAt,
+                                    inSameDayAs: messages[index - 1].createdAt
+                                ) {
+                                Text(daySeparatorText(for: message.createdAt))
+                                    .font(.caption.weight(.semibold))
+                                    .foregroundStyle(.secondary)
+                                    .frame(maxWidth: .infinity, alignment: .center)
+                                    .padding(.top, index == 0 ? 0 : 8)
+                                    .padding(.bottom, 2)
+                                    .accessibilityAddTraits(.isHeader)
+                            }
+
                             let selected = selectedMessageIDs.contains(message.id)
                             HStack(alignment: .top, spacing: 8) {
                                 if isSelecting {
@@ -360,6 +374,16 @@ struct ThreadView: View {
         } else {
             proxy.scrollTo(newest.id, anchor: .bottom)
         }
+    }
+
+    private func daySeparatorText(for date: Date) -> String {
+        let calendar = Calendar.current
+        if calendar.isDateInToday(date) { return "Today" }
+        if calendar.isDateInYesterday(date) { return "Yesterday" }
+        if calendar.component(.year, from: date) == calendar.component(.year, from: Date()) {
+            return date.formatted(.dateTime.weekday(.abbreviated).month(.abbreviated).day())
+        }
+        return date.formatted(.dateTime.year().month(.abbreviated).day())
     }
 
     private var emptyState: some View {

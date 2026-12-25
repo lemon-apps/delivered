@@ -18,10 +18,18 @@ struct PhotoViewer: View {
     @State private var baseScale: CGFloat = 1
     @State private var offset: CGSize = .zero
     @State private var baseOffset: CGSize = .zero
+    @State private var dismissOffset: CGFloat = 0
+
+    private var backgroundOpacity: Double {
+        let progress = min(max(dismissOffset / 420, 0), 1)
+        return 1 - Double(progress) * 0.45
+    }
 
     var body: some View {
         ZStack {
-            Color.black.ignoresSafeArea()
+            Color.black
+                .opacity(backgroundOpacity)
+                .ignoresSafeArea()
 
             GeometryReader { geo in
                 ZStack {
@@ -29,7 +37,7 @@ struct PhotoViewer: View {
                         AnimatedImageView(image: image, contentMode: .scaleAspectFit)
                             .frame(width: geo.size.width, height: geo.size.height)
                             .scaleEffect(scale)
-                            .offset(offset)
+                            .offset(x: offset.width, y: offset.height + dismissOffset)
                             .allowsHitTesting(false)
                             .accessibilityHidden(true)
 
@@ -81,12 +89,6 @@ struct PhotoViewer: View {
                 .padding(.top, 10)
 
                 Spacer()
-
-                Text("Pinch or double-tap to zoom")
-                    .font(.footnote)
-                    .foregroundStyle(.white.opacity(0.6))
-                    .padding(.bottom, 14)
-                    .accessibilityHidden(true)
             }
         }
         .statusBarHidden(true)
@@ -142,15 +144,32 @@ struct PhotoViewer: View {
     private func dragGesture(image: UIImage, in size: CGSize) -> some Gesture {
         DragGesture()
             .onChanged { value in
-                guard scale > 1 else { return }
-                let proposed = CGSize(
-                    width: baseOffset.width + value.translation.width,
-                    height: baseOffset.height + value.translation.height
-                )
-                offset = clampedOffset(proposed, image: image, in: size, scale: scale)
+                if scale > 1 {
+                    let proposed = CGSize(
+                        width: baseOffset.width + value.translation.width,
+                        height: baseOffset.height + value.translation.height
+                    )
+                    offset = clampedOffset(proposed, image: image, in: size, scale: scale)
+                } else {
+                    // At normal size, dragging down moves the photo with the
+                    // finger like Messages, ready to dismiss.
+                    dismissOffset = max(0, value.translation.height)
+                }
             }
-            .onEnded { _ in
-                baseOffset = offset
+            .onEnded { value in
+                if scale > 1 {
+                    baseOffset = offset
+                } else {
+                    let shouldDismiss = value.translation.height > 110
+                        || value.predictedEndTranslation.height > 220
+                    if shouldDismiss {
+                        dismiss()
+                    } else {
+                        withAnimation(.snappy(duration: 0.25)) {
+                            dismissOffset = 0
+                        }
+                    }
+                }
             }
     }
 

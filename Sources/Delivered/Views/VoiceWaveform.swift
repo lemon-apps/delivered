@@ -37,8 +37,18 @@ struct PlaybackWaveform: View {
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .center)
             .contentShape(Rectangle())
+            .simultaneousGesture(
+                SpatialTapGesture()
+                    .onEnded { value in
+                        let fraction = min(max(value.location.x / max(geo.size.width, 1), 0), 1)
+                        onScrub(fraction)
+                    }
+            )
             .gesture(
-                DragGesture(minimumDistance: 0)
+                // Require a little movement so a stationary long press belongs
+                // to the bubble's context menu (and its native haptic), while
+                // taps seek and drags still scrub.
+                DragGesture(minimumDistance: 8)
                     .onChanged { value in
                         let fraction = min(max(value.location.x / max(geo.size.width, 1), 0), 1)
                         dragProgress = fraction
