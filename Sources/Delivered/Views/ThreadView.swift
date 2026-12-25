@@ -15,7 +15,7 @@ struct ThreadView: View {
     @Environment(\.scenePhase) private var scenePhase
     @StateObject private var model = ThreadModel()
     @Query private var messages: [Message]
-    @State private var showingSettings = false
+    @State private var showingContactEditor = false
     @State private var pendingDelete: Message?
     @State private var viewingPhoto: PhotoViewerItem?
     @State private var draft = ""
@@ -57,36 +57,38 @@ struct ThreadView: View {
                             .font(.headline)
                             .lineLimit(1)
                     } else {
-                        HStack(spacing: 8) {
-                            ContactAvatar(contact: contact, size: 30)
-                            Text(contact.name)
-                                .font(.headline)
-                                .lineLimit(1)
+                        Button {
+                            showingContactEditor = true
+                        } label: {
+                            VStack(spacing: 2) {
+                                ContactAvatar(contact: contact, size: 44)
+
+                                HStack(spacing: 3) {
+                                    Text(contact.name)
+                                        .font(.caption.weight(.semibold))
+                                        .lineLimit(1)
+                                    Image(systemName: "chevron.right")
+                                        .font(.system(size: 9, weight: .bold))
+                                        .foregroundStyle(.secondary)
+                                }
+                                .foregroundStyle(.primary)
+                                .padding(.horizontal, 10)
+                                .padding(.vertical, 3)
+                                .glassEffect(.regular, in: .capsule)
+                            }
                         }
-                        .accessibilityElement(children: .combine)
-                        .accessibilityLabel(contact.name)
+                        .buttonStyle(.plain)
+                        .accessibilityElement(children: .ignore)
+                        .accessibilityLabel("Edit \(contact.name)")
+                        .accessibilityHint("Opens contact editor")
                     }
                 }
                 ToolbarItem(placement: .topBarTrailing) {
                     if isSelecting {
                         Button("Done") { exitSelection() }
                             .fontWeight(.semibold)
-                    } else {
-                        Menu {
-                            Button {
-                                enterSelection()
-                            } label: {
-                                Label("Select Messages", systemImage: "checkmark.circle")
-                            }
-                            Button {
-                                showingSettings = true
-                            } label: {
-                                Label("Settings", systemImage: "gearshape")
-                            }
-                        } label: {
-                            Image(systemName: "ellipsis")
-                        }
-                        .accessibilityLabel("More")
+                            .foregroundStyle(.primary)
+                            .tint(.primary)
                     }
                 }
             }
@@ -119,8 +121,8 @@ struct ThreadView: View {
             } message: {
                 Text(model.alertMessage ?? "")
             }
-            .sheet(isPresented: $showingSettings) {
-                SettingsView()
+            .sheet(isPresented: $showingContactEditor) {
+                ContactEditorView(contact: contact)
             }
             .photosPicker(
                 isPresented: $showPhotoPicker,
@@ -309,6 +311,9 @@ struct ThreadView: View {
                 onCopy: {
                     copyPhoto(message)
                 },
+                onSelect: {
+                    enterSelection(selecting: message.id)
+                },
                 onDelete: {
                     pendingDelete = message
                 }
@@ -319,6 +324,9 @@ struct ThreadView: View {
                 text: text,
                 onCopy: {
                     copyTextContent(of: message, confirmation: "Copied message")
+                },
+                onSelect: {
+                    enterSelection(selecting: message.id)
                 },
                 onDelete: {
                     pendingDelete = message
@@ -331,6 +339,7 @@ struct ThreadView: View {
                 isActive: model.isActive(message),
                 progress: model.progress(for: message),
                 isTranscribing: model.isTranscribing(message),
+                noAudioDetected: model.didDetectNoAudio(message),
                 onPlay: {
                     if let fileName = message.audioFileName {
                         model.togglePlayback(
@@ -353,6 +362,9 @@ struct ThreadView: View {
                         of: message,
                         confirmation: hasTranscript(message) ? "Copied transcript" : "Copied memo"
                     )
+                },
+                onSelect: {
+                    enterSelection(selecting: message.id)
                 },
                 onDelete: {
                     pendingDelete = message
@@ -693,12 +705,16 @@ struct ThreadView: View {
         .accessibilityHidden(true)
     }
 
-    private func enterSelection() {
+    private func enterSelection(selecting messageID: UUID? = nil) {
         composerFocused = false
         model.stopPlayback()
         pendingDelete = nil
         withAnimation(.snappy(duration: 0.28)) {
-            selectedMessageIDs.removeAll()
+            if let messageID {
+                selectedMessageIDs = [messageID]
+            } else {
+                selectedMessageIDs.removeAll()
+            }
             isSelecting = true
         }
     }
@@ -1063,6 +1079,7 @@ struct PhotoBubble: View {
     let fileName: String
     let onTap: () -> Void
     let onCopy: () -> Void
+    let onSelect: () -> Void
     let onDelete: () -> Void
 
     private var size: CGSize {
@@ -1109,9 +1126,17 @@ struct PhotoBubble: View {
             Button(action: onCopy) {
                 Label(message.isGIF ? "Copy GIF" : "Copy Photo", systemImage: "doc.on.doc")
             }
+            .tint(.primary)
+
+            Button(action: onSelect) {
+                Label("Select", systemImage: "checkmark.circle")
+            }
+            .tint(.primary)
+
             Button(role: .destructive, action: onDelete) {
                 Label(message.isGIF ? "Delete GIF" : "Delete Photo", systemImage: "trash")
             }
+            .tint(.red)
         }
         .accessibilityLabel(message.isGIF ? "GIF" : "Photo")
         .accessibilityValue(message.createdAt.formatted(date: .omitted, time: .shortened))
@@ -1137,9 +1162,11 @@ struct VoiceBubble: View {
     let isActive: Bool
     let progress: Double
     let isTranscribing: Bool
+    let noAudioDetected: Bool
     let onPlay: () -> Void
     let onSeek: (Double) -> Void
     let onCopy: () -> Void
+    let onSelect: () -> Void
     let onDelete: () -> Void
 
     @State private var isExpanded = true
@@ -1150,9 +1177,11 @@ struct VoiceBubble: View {
         isActive: Bool,
         progress: Double,
         isTranscribing: Bool,
+        noAudioDetected: Bool,
         onPlay: @escaping () -> Void,
         onSeek: @escaping (Double) -> Void,
         onCopy: @escaping () -> Void,
+        onSelect: @escaping () -> Void,
         onDelete: @escaping () -> Void
     ) {
         self.message = message
@@ -1160,9 +1189,11 @@ struct VoiceBubble: View {
         self.isActive = isActive
         self.progress = progress
         self.isTranscribing = isTranscribing
+        self.noAudioDetected = noAudioDetected
         self.onPlay = onPlay
         self.onSeek = onSeek
         self.onCopy = onCopy
+        self.onSelect = onSelect
         self.onDelete = onDelete
     }
 
@@ -1241,9 +1272,17 @@ struct VoiceBubble: View {
                 Button(action: onCopy) {
                     Label(transcript == nil ? "Copy Memo" : "Copy Transcript", systemImage: "doc.on.doc")
                 }
+                .tint(.primary)
+
+                Button(action: onSelect) {
+                    Label("Select", systemImage: "checkmark.circle")
+                }
+                .tint(.primary)
+
                 Button(role: .destructive, action: onDelete) {
                     Label("Delete Memo", systemImage: "trash")
                 }
+                .tint(.red)
             }
 
             if message.wasInterrupted {
@@ -1272,7 +1311,9 @@ struct VoiceBubble: View {
                 Text(transcript)
                     .foregroundStyle(.primary)
             } else if isTranscribing {
-                Text("Transcribing…")
+                TranscribingIndicator()
+            } else if noAudioDetected {
+                Text("No audio detected")
                     .foregroundStyle(.secondary)
             } else {
                 Text("No transcript yet.")
@@ -1292,10 +1333,16 @@ struct VoiceBubble: View {
                 Button(action: onCopy) {
                     Label("Copy Transcript", systemImage: "doc.on.doc")
                 }
+                .tint(.primary)
             }
+            Button(action: onSelect) {
+                Label("Select", systemImage: "checkmark.circle")
+            }
+            .tint(.primary)
             Button(role: .destructive, action: onDelete) {
                 Label("Delete Memo", systemImage: "trash")
             }
+            .tint(.red)
         }
     }
 }
@@ -1306,6 +1353,7 @@ struct TextBubble: View {
     let message: Message
     let text: String
     let onCopy: () -> Void
+    let onSelect: () -> Void
     let onDelete: () -> Void
 
     var body: some View {
@@ -1326,9 +1374,15 @@ struct TextBubble: View {
             Button(action: onCopy) {
                 Label("Copy Message", systemImage: "doc.on.doc")
             }
+            .tint(.primary)
+            Button(action: onSelect) {
+                Label("Select", systemImage: "checkmark.circle")
+            }
+            .tint(.primary)
             Button(role: .destructive, action: onDelete) {
                 Label("Delete Message", systemImage: "trash")
             }
+            .tint(.red)
         }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("Message")

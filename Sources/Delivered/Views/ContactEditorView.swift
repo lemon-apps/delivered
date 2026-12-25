@@ -39,7 +39,8 @@ struct ContactEditorView: View {
                             photoData: photoData,
                             emoji: avatarEmoji,
                             colorID: avatarColorID,
-                            size: 104
+                            size: 104,
+                            showsBorder: false
                         )
                         .shadow(color: .black.opacity(0.14), radius: 10, y: 4)
                         .accessibilityElement(children: .ignore)
@@ -49,15 +50,11 @@ struct ContactEditorView: View {
                             showingAvatarEditor = true
                         } label: {
                             Label(avatarButtonTitle, systemImage: "person.crop.circle")
+                                .foregroundStyle(.primary)
                         }
                         .buttonStyle(.glass)
+                        .tint(.primary)
                         .accessibilityHint("Opens photo and emoji options")
-
-                        Text("Use a photo, or pick an emoji with a background color. Without either, initials are shown.")
-                            .font(.footnote)
-                            .foregroundStyle(.secondary)
-                            .multilineTextAlignment(.center)
-                            .padding(.horizontal, 20)
 
                         if let errorMessage {
                             Text(errorMessage)
@@ -110,9 +107,13 @@ struct ContactEditorView: View {
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button("Cancel") { dismiss() }
+                        .foregroundStyle(.primary)
+                        .tint(.primary)
                 }
                 ToolbarItem(placement: .confirmationAction) {
                     Button(contact == nil ? "Create" : "Save") { save() }
+                        .foregroundStyle(.primary)
+                        .tint(.primary)
                         .disabled(trimmedName.isEmpty)
                 }
             }

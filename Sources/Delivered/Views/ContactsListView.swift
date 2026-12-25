@@ -25,6 +25,24 @@ struct ContactsListView: View {
                 }
             }
             .background(DeliveredBackground())
+            .overlay(alignment: .bottomTrailing) {
+                if !contacts.isEmpty, trimmedQuery.isEmpty {
+                    Button {
+                        editorRoute = EditorRoute(contact: nil)
+                    } label: {
+                        Image(systemName: "plus")
+                            .font(.system(size: 22, weight: .semibold))
+                            .foregroundStyle(.primary)
+                            .frame(width: 56, height: 56)
+                            .contentShape(Circle())
+                    }
+                    .buttonStyle(.plain)
+                    .glassEffect(.regular.interactive(), in: .circle)
+                    .padding(.trailing, 20)
+                    .padding(.bottom, 20)
+                    .accessibilityLabel("New Person")
+                }
+            }
             .task {
                 RecordingRecovery.recoverIfNeeded(in: context)
             }
@@ -35,19 +53,15 @@ struct ContactsListView: View {
                 prompt: "Search"
             )
             .toolbar {
-                ToolbarItemGroup(placement: .topBarTrailing) {
-                    Button {
-                        editorRoute = EditorRoute(contact: nil)
-                    } label: {
-                        Image(systemName: "plus")
-                    }
-                    .accessibilityLabel("New Person")
-
+                ToolbarItem(placement: .topBarTrailing) {
                     Button {
                         showingSettings = true
                     } label: {
-                        Image(systemName: "ellipsis")
+                        Image(systemName: "gearshape")
+                            .foregroundStyle(.primary)
                     }
+                    .tint(.primary)
+                    .foregroundStyle(.primary)
                     .accessibilityLabel("Settings")
                 }
             }
@@ -193,6 +207,9 @@ struct ContactsListView: View {
         }
         .listStyle(.plain)
         .scrollContentBackground(.hidden)
+        .safeAreaInset(edge: .bottom) {
+            Color.clear.frame(height: 72)
+        }
     }
 
     private func row(for contact: Contact) -> some View {

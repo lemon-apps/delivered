@@ -44,13 +44,12 @@ Delivered feels at home on iPhone: Liquid Glass chrome, iMessage-blue bubbles, a
 | | |
 |---|---|
 | **Talk** | Record voice memos with one tap, or type in the same thread. Voice memos show a live waveform while recording and a scrubbable waveform with progress during playback. |
-| **Read** | On supported devices, voice memos are transcribed on your iPhone. Transcripts open by default — tap the chevron to collapse or expand one. |
+| **Read** | On supported devices, voice memos are transcribed on your iPhone. Transcripts open by default, an animated indicator shows while transcription is running, and silent memos say “No audio detected.” Tap the chevron to collapse or expand a transcript. |
 | **Find** | Search across memos, transcripts, messages, names and dates. |
 | **Share** | Attach photos from your library, take a photo, or choose an image file. Tap a photo to open a full-screen viewer with pinch-to-zoom, double-tap zoom and drag to pan; swipe down to dismiss. |
 | **Keep the thread clear** | Messages are grouped by day with small centered date separators, like Messages — Today, Yesterday, or the date. |
-| **Copy or delete one** | Long-press a typed message, a transcript, a voice memo, or a photo to copy that item or delete it. Deletes always ask for confirmation. |
-| **Gather** | Select messages to **Copy** their text and transcripts in order — oldest to newest, separated by line breaks — ready to paste into another app. Delete selected items with a confirmation first. |
-| **Make it yours** | Add a photo, or tap the emoji field to open the **emoji keyboard** and choose any emoji with a background color for a contact avatar, just like Contacts. Initials are the fallback. |
+| **Copy, select or delete one** | Long-press a typed message, a transcript, a voice memo, or a photo for **Copy**, **Select**, and **Delete** — in that order. Deletes are red and ask for confirmation. |
+| **Make it yours** | Tap the avatar and name at the top of a thread to edit that person. Add a photo, or tap the emoji field to open the **emoji keyboard** and choose any emoji with a background color for a contact avatar, just like Contacts. Initials are the fallback. |
 | **Back up** | Export everything as a readable zip to Files, AirDrop, or your own backup — audio, transcripts, messages, photos, people and avatars. Restore it on a new iPhone. |
 | **Keep close** | Pin the people you talk to most. Pin is warm amber, delete is red, and a full swipe goes to delete with confirmation. |
 
@@ -60,9 +59,9 @@ Delivered feels at home on iPhone: Liquid Glass chrome, iMessage-blue bubbles, a
   <img src="docs/feature-screenshots/selection-copy.png" width="300" alt="Selection mode with blue checkmarks, Copy and Delete buttons">
 </p>
 
-Open **⋯ → Select Messages** and tick the memos and messages you want. **Copy** puts their typed text and transcripts on the clipboard in chronological order, one per line — ready to paste straight into an agent or another app. Voice memos without a transcript copy a short placeholder so the order stays clear. **Delete** asks for confirmation before removing anything.
+Long-press a message and choose **Select** — that message is ticked and selection mode opens. Tick any other memos and messages you want, then **Copy** puts their typed text and transcripts on the clipboard in chronological order, one per line — ready to paste straight into an agent or another app. Voice memos without a transcript copy a short placeholder so the order stays clear. **Delete** asks for confirmation before removing anything.
 
-Need just one thing? Long-press any message, transcript, voice memo, or photo to **Copy** that item or **Delete** it. Every delete asks for confirmation first.
+Need just one thing? The same long-press menu has **Copy** first, then **Select**, then **Delete**. Every delete asks for confirmation first.
 
 ## Private by design
 

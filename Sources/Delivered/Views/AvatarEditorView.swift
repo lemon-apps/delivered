@@ -63,7 +63,8 @@ struct AvatarEditorView: View {
                             photoData: mode == .photo ? draftPhoto : nil,
                             emoji: mode == .emoji ? draftEmoji : nil,
                             colorID: draftColorID,
-                            size: 112
+                            size: 112,
+                            showsBorder: false
                         )
                         .frame(maxWidth: .infinity)
                         .accessibilityLabel("Avatar preview")
@@ -104,9 +105,13 @@ struct AvatarEditorView: View {
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button("Cancel") { dismiss() }
+                        .foregroundStyle(.primary)
+                        .tint(.primary)
                 }
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Done") { apply() }
+                        .foregroundStyle(.primary)
+                        .tint(.primary)
                         .disabled(!canApply)
                 }
             }
@@ -147,8 +152,10 @@ struct AvatarEditorView: View {
                 if draftPhoto != nil {
                     PhotosPicker(selection: $photoItem, matching: .images) {
                         Label("Change Photo", systemImage: "photo")
+                            .foregroundStyle(.primary)
                     }
                     .buttonStyle(.glass)
+                    .tint(.primary)
 
                     Button("Remove Photo", role: .destructive) {
                         draftPhoto = nil
@@ -157,8 +164,10 @@ struct AvatarEditorView: View {
                 } else {
                     PhotosPicker(selection: $photoItem, matching: .images) {
                         Label("Choose Photo", systemImage: "photo")
+                            .foregroundStyle(.primary)
                     }
                     .buttonStyle(.glass)
+                    .tint(.primary)
                 }
 
                 if isLoadingPhoto {

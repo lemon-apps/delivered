@@ -9,6 +9,7 @@ struct AvatarCircle: View {
     var emoji: String?
     var colorID: String?
     var size: CGFloat = 52
+    var showsBorder = true
 
     @Environment(\.colorScheme) private var colorScheme
 
@@ -51,8 +52,10 @@ struct AvatarCircle: View {
         .frame(width: size, height: size)
         .clipShape(Circle())
         .overlay {
-            Circle()
-                .strokeBorder(.white.opacity(0.32), lineWidth: size < 40 ? 0.6 : 0.7)
+            if showsBorder {
+                Circle()
+                    .strokeBorder(.white.opacity(0.32), lineWidth: size < 40 ? 0.6 : 0.7)
+            }
         }
     }
 }

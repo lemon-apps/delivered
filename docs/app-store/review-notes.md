@@ -18,7 +18,9 @@ How to test:
 3. Tap play on a bubble to listen to a voice memo; tap again to pause, or tap/drag the waveform
    to scrub. Transcripts are expanded by default; tap the chevron on a memo to collapse or expand
    its transcript. (On-device transcription uses Apple's Speech framework and is available on
-   supported devices; if it isn't available the panel says “No transcript yet.”)
+   supported devices; while transcribing, the panel shows an animated three-dot indicator, and
+   a recording with no recognized speech says “No audio detected.” If transcription isn't
+   available the panel says “No transcript yet.”)
 4. Type in the message field (native iOS keyboard) and tap the blue arrow inside the field to send
    a message.
 5. Tap + beside the message field to attach a photo:
@@ -34,20 +36,22 @@ How to test:
 6. Tapping the gray voice-memo bars inside the message field starts recording; a live waveform,
    timer, cancel (×) and red stop button appear inside the same capsule. Cancel discards; stop
    saves. Calls/Siri/locking/backgrounding stop and save a partial memo labeled “Interrupted”.
-7. Tap ⋯ (top right) → Settings → Export Everything to create a zip backup via the system share
-   sheet (includes audio, transcripts, messages, photos and avatars); Restore from Export brings
-   it back. The Settings sheet also links to Support and Privacy Policy (opens Safari).
+7. Tap the gear (Settings) at the top right of the main screen → Export Everything to create a
+   zip backup via the system share sheet (includes audio, transcripts, messages, photos and
+   avatars); Restore from Export brings it back. The Settings sheet also links to Support and
+   Privacy Policy (opens Safari).
 8. Search at the top of the main screen finds words in transcripts, typed messages, names, and
    dates (for example “December 23”). Messages in a thread are grouped by day with small centered
    date separators (“Today”, “Yesterday”, or the date).
-9. Long-press a person for Edit, Pin, or Delete. Long-press a typed message, a transcript, a
-   voice memo, or a photo to copy that item or delete it; every delete asks for confirmation.
-   Swipe left on a person to Pin (orange) or Delete (red); a full swipe goes to Delete with
-   confirmation.
-10. Tap ⋯ → Select Messages to enter selection mode. Tap messages to tick them, then Copy puts
-    their typed text and transcripts on the clipboard in chronological order, one per line
-    (voice memos without a transcript copy a short placeholder); Delete asks for confirmation
-    before removing the selected items. Select All / Deselect All and Done are in the bar.
+9. Tap the avatar and name at the top of a thread to edit that person. Long-press a person for
+   Edit, Pin, or Delete. Long-press a typed message, a transcript, a voice memo, or a photo for
+   Copy, Select, then Delete; every delete asks for confirmation. Swipe left on a person to Pin
+   (orange) or Delete (red); a full swipe goes to Delete with confirmation.
+10. Long-press a message and choose Select to enter selection mode with that message ticked.
+    Tap other messages to tick them, then Copy puts their typed text and transcripts on the
+    clipboard in chronological order, one per line (voice memos without a transcript copy a
+    short placeholder); Delete asks for confirmation before removing the selected items. Select
+    All / Deselect All and Done are in the bar.
 
 There is no server-side content, no user-generated content shared with others, and no way to
 contact or message other users. Photos, microphone audio and camera captures are processed

@@ -18,6 +18,7 @@ final class ThreadModel: ObservableObject {
     @Published private(set) var isPaused = false
     @Published private(set) var playbackProgress: Double = 0
     @Published private(set) var transcribingIDs: Set<UUID> = []
+    @Published private(set) var noAudioDetectedIDs: Set<UUID> = []
     @Published var alertMessage: String?
 
     private let session = AVAudioSession.sharedInstance()
@@ -219,6 +220,10 @@ final class ThreadModel: ObservableObject {
         transcribingIDs.contains(message.id)
     }
 
+    func didDetectNoAudio(_ message: Message) -> Bool {
+        noAudioDetectedIDs.contains(message.id)
+    }
+
     /// Catches anything without a transcript: restored exports, memos saved
     /// before this feature existed, or earlier failures.
     func transcribeMissing(in messages: [Message], context: ModelContext) {
@@ -233,6 +238,7 @@ final class ThreadModel: ObservableObject {
               message.transcript == nil,
               !transcribingIDs.contains(messageID),
               !failedTranscriptions.contains(messageID),
+              !noAudioDetectedIDs.contains(messageID),
               transcriptionTasks[messageID] == nil else {
             return
         }
@@ -248,7 +254,12 @@ final class ThreadModel: ObservableObject {
                     try? context.save()
                 }
             } catch {
-                self?.failedTranscriptions.insert(messageID)
+                if let transcriptionError = error as? TranscriptionError,
+                   case .emptyResult = transcriptionError {
+                    self?.noAudioDetectedIDs.insert(messageID)
+                } else {
+                    self?.failedTranscriptions.insert(messageID)
+                }
                 transcriptionFailureLog.error("Transcription failed for \(messageID.uuidString, privacy: .public): \(String(describing: error), privacy: .public)")
             }
             self?.transcribingIDs.remove(messageID)
