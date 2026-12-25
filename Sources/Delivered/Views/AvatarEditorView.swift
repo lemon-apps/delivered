@@ -5,7 +5,6 @@ import UIKit
 enum AvatarMode: String, CaseIterable, Identifiable {
     case photo
     case emoji
-    case initials
 
     var id: String { rawValue }
 
@@ -13,13 +12,12 @@ enum AvatarMode: String, CaseIterable, Identifiable {
         switch self {
         case .photo: return "Photo"
         case .emoji: return "Emoji"
-        case .initials: return "Initials"
         }
     }
 }
 
-/// Contacts-style avatar editor: a photo, an emoji on a coloured background,
-/// or plain initials. Changes are drafted here and applied with Done.
+/// Contacts-style avatar editor: a photo, or an emoji on a coloured
+/// background. Changes are drafted here and applied with Done.
 struct AvatarEditorView: View {
     let name: String
     @Binding var photoData: Data?
@@ -49,9 +47,7 @@ struct AvatarEditorView: View {
 
         let existingEmoji = AvatarPalette.sanitizedEmoji(emoji.wrappedValue ?? "")
         let existingPhoto = photoData.wrappedValue
-        _mode = State(initialValue: existingEmoji.isEmpty
-            ? (existingPhoto != nil ? .photo : .initials)
-            : .emoji)
+        _mode = State(initialValue: existingEmoji.isEmpty ? .photo : .emoji)
         _draftPhoto = State(initialValue: existingPhoto)
         _draftEmoji = State(initialValue: existingEmoji.isEmpty ? "🙂" : existingEmoji)
         _draftColorID = State(initialValue: AvatarPalette.option(for: colorID.wrappedValue).id)
@@ -59,51 +55,48 @@ struct AvatarEditorView: View {
 
     var body: some View {
         NavigationStack {
-            Form {
-                Section {
-                    AvatarCircle(
-                        name: name,
-                        photoData: mode == .photo ? draftPhoto : nil,
-                        emoji: mode == .emoji ? draftEmoji : nil,
-                        colorID: draftColorID,
-                        size: 112
-                    )
-                    .frame(maxWidth: .infinity)
-                    .padding(.vertical, 8)
-                    .accessibilityLabel("Avatar preview")
-                } footer: {
-                    Text("Choose a photo, or pick an emoji and a background color. Without either, initials are shown.")
-                }
+            ScrollView {
+                VStack(alignment: .leading, spacing: 18) {
+                    VStack(spacing: 16) {
+                        AvatarCircle(
+                            name: name,
+                            photoData: mode == .photo ? draftPhoto : nil,
+                            emoji: mode == .emoji ? draftEmoji : nil,
+                            colorID: draftColorID,
+                            size: 112
+                        )
+                        .frame(maxWidth: .infinity)
+                        .accessibilityLabel("Avatar preview")
 
-                Section {
-                    Picker("Avatar style", selection: $mode) {
-                        ForEach(AvatarMode.allCases) { mode in
-                            Text(mode.title).tag(mode)
+                        Picker("Avatar style", selection: $mode) {
+                            ForEach(AvatarMode.allCases) { mode in
+                                Text(mode.title).tag(mode)
+                            }
                         }
+                        .pickerStyle(.segmented)
+                        .frame(maxWidth: .infinity)
+                        .accessibilityLabel("Avatar style")
                     }
-                    .pickerStyle(.segmented)
-                    .accessibilityLabel("Avatar style")
-                }
+                    .padding(.horizontal, 16)
+                    .padding(.top, 8)
 
-                switch mode {
-                case .photo:
-                    photoSection
-                case .emoji:
-                    emojiSection
-                    colorSection
-                case .initials:
-                    initialsSection
-                }
+                    switch mode {
+                    case .photo:
+                        photoSection
+                    case .emoji:
+                        emojiSection
+                        colorSection
+                    }
 
-                if let errorMessage {
-                    Section {
+                    if let errorMessage {
                         Text(errorMessage)
                             .font(.footnote)
                             .foregroundStyle(.red)
+                            .padding(.horizontal, 20)
                     }
                 }
+                .padding(.bottom, 24)
             }
-            .scrollContentBackground(.hidden)
             .scrollDismissesKeyboard(.interactively)
             .background(DeliveredBackground())
             .navigationTitle("Edit Photo")
@@ -121,6 +114,12 @@ struct AvatarEditorView: View {
                 loadPhoto(item)
             }
             .onChange(of: mode) { _, newMode in
+                UIApplication.shared.sendAction(
+                    #selector(UIResponder.resignFirstResponder),
+                    to: nil,
+                    from: nil,
+                    for: nil
+                )
                 if newMode == .emoji, draftEmoji.isEmpty {
                     draftEmoji = "🙂"
                 }
@@ -132,39 +131,56 @@ struct AvatarEditorView: View {
         mode != .emoji || !draftEmoji.isEmpty
     }
 
+    private func sectionHeader(_ title: String) -> some View {
+        Text(title)
+            .font(.footnote.weight(.semibold))
+            .foregroundStyle(.secondary)
+            .padding(.horizontal, 14)
+    }
+
     @ViewBuilder
     private var photoSection: some View {
-        Section("Photo") {
-            if draftPhoto != nil {
-                PhotosPicker(selection: $photoItem, matching: .images) {
-                    Label("Change Photo", systemImage: "photo")
-                }
-                .buttonStyle(.glass)
+        VStack(alignment: .leading, spacing: 10) {
+            sectionHeader("Photo")
 
-                Button("Remove Photo", role: .destructive) {
-                    draftPhoto = nil
-                }
-                .font(.subheadline)
-            } else {
-                PhotosPicker(selection: $photoItem, matching: .images) {
-                    Label("Choose Photo", systemImage: "photo")
-                }
-                .buttonStyle(.glass)
-            }
+            VStack(alignment: .leading, spacing: 12) {
+                if draftPhoto != nil {
+                    PhotosPicker(selection: $photoItem, matching: .images) {
+                        Label("Change Photo", systemImage: "photo")
+                    }
+                    .buttonStyle(.glass)
 
-            if isLoadingPhoto {
-                HStack(spacing: 8) {
-                    ProgressView()
-                    Text("Loading photo…")
-                        .font(.subheadline)
-                        .foregroundStyle(.secondary)
+                    Button("Remove Photo", role: .destructive) {
+                        draftPhoto = nil
+                    }
+                    .font(.subheadline)
+                } else {
+                    PhotosPicker(selection: $photoItem, matching: .images) {
+                        Label("Choose Photo", systemImage: "photo")
+                    }
+                    .buttonStyle(.glass)
+                }
+
+                if isLoadingPhoto {
+                    HStack(spacing: 8) {
+                        ProgressView()
+                        Text("Loading photo…")
+                            .font(.subheadline)
+                            .foregroundStyle(.secondary)
+                    }
                 }
             }
+            .padding(16)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 24, style: .continuous))
+            .padding(.horizontal, 16)
         }
     }
 
     private var emojiSection: some View {
-        Section {
+        VStack(alignment: .leading, spacing: 10) {
+            sectionHeader("Emoji")
+
             ZStack {
                 HStack(spacing: 12) {
                     Text(draftEmoji.isEmpty ? "Pick an emoji" : draftEmoji)
@@ -172,13 +188,8 @@ struct AvatarEditorView: View {
                         .foregroundStyle(draftEmoji.isEmpty ? .secondary : .primary)
                         .frame(minWidth: 36)
 
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(draftEmoji.isEmpty ? "Choose an emoji" : "Change emoji")
-                            .font(.subheadline.weight(.medium))
-                        Text("Opens the emoji keyboard")
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
-                    }
+                    Text(draftEmoji.isEmpty ? "Choose an emoji" : "Change emoji")
+                        .font(.body.weight(.medium))
 
                     Spacer(minLength: 0)
 
@@ -186,28 +197,25 @@ struct AvatarEditorView: View {
                         .font(.title3)
                         .foregroundStyle(.secondary)
                 }
-                .padding(.horizontal, 12)
-                .frame(height: 52)
+                .padding(.horizontal, 16)
+                .frame(maxWidth: .infinity, minHeight: 56)
                 .background(
                     Color.primary.opacity(0.05),
-                    in: RoundedRectangle(cornerRadius: 14, style: .continuous)
+                    in: RoundedRectangle(cornerRadius: 18, style: .continuous)
                 )
                 .accessibilityHidden(true)
 
                 EmojiKeyboardField(emoji: $draftEmoji)
-                    .frame(height: 52)
+                    .frame(height: 56)
             }
-
-            Text("Tap to open the emoji keyboard and choose any emoji.")
-                .font(.caption)
-                .foregroundStyle(.secondary)
-        } header: {
-            Text("Emoji")
+            .padding(.horizontal, 16)
         }
     }
 
     private var colorSection: some View {
-        Section("Background Color") {
+        VStack(alignment: .leading, spacing: 10) {
+            sectionHeader("Background Color")
+
             LazyVGrid(
                 columns: Array(repeating: GridItem(.flexible(), spacing: 8), count: 6),
                 spacing: 12
@@ -246,15 +254,11 @@ struct AvatarEditorView: View {
                     .accessibilityAddTraits(selected ? .isSelected : [])
                 }
             }
-            .padding(.vertical, 6)
-        }
-    }
-
-    private var initialsSection: some View {
-        Section {
-            Text("Initials are taken from the name: \(Contact.initials(for: name)).")
-                .font(.subheadline)
-                .foregroundStyle(.secondary)
+            .padding(.horizontal, 16)
+            .padding(.vertical, 18)
+            .frame(maxWidth: .infinity)
+            .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 24, style: .continuous))
+            .padding(.horizontal, 16)
         }
     }
 
@@ -288,10 +292,6 @@ struct AvatarEditorView: View {
             photoData = nil
             emoji = draftEmoji
             colorID = draftColorID
-        case .initials:
-            photoData = nil
-            emoji = nil
-            colorID = nil
         }
         dismiss()
     }

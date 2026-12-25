@@ -33,8 +33,6 @@ struct ThreadView: View {
     @State private var isConfirmingBulkDelete = false
     @State private var toastMessage: String?
     @State private var copyFeedbackTrigger = 0
-    @State private var recordingFeedbackTrigger = 0
-    @State private var recordingCancelFeedbackTrigger = 0
 
     init(contact: Contact, focusMessageID: UUID? = nil) {
         self.contact = contact
@@ -116,8 +114,6 @@ struct ThreadView: View {
                 }
             }
             .sensoryFeedback(.success, trigger: copyFeedbackTrigger)
-            .sensoryFeedback(.impact(weight: .light, intensity: 0.7), trigger: recordingFeedbackTrigger)
-            .sensoryFeedback(.impact(weight: .light, intensity: 0.5), trigger: recordingCancelFeedbackTrigger)
             .alert("Delivered", isPresented: showingAlert) {
                 Button("OK", role: .cancel) { model.alertMessage = nil }
             } message: {
@@ -171,6 +167,9 @@ struct ThreadView: View {
             }
             .onReceive(NotificationCenter.default.publisher(for: UIApplication.willTerminateNotification)) { _ in
                 model.interruptRecordingIfNeeded()
+            }
+            .onAppear {
+                RecordingHaptics.shared.prepare()
             }
             .onDisappear {
                 model.interruptRecordingIfNeeded()
@@ -592,7 +591,7 @@ struct ThreadView: View {
             .transition(.scale.combined(with: .opacity))
         } else {
             Button {
-                recordingFeedbackTrigger += 1
+                RecordingHaptics.shared.impact(intensity: 0.7)
                 Task { await model.toggleRecording(for: contact, in: context) }
             } label: {
                 VoiceMemoGlyph(color: Color(.secondaryLabel))
@@ -608,7 +607,7 @@ struct ThreadView: View {
     private var recordingPill: some View {
         HStack(spacing: 8) {
             Button {
-                recordingCancelFeedbackTrigger += 1
+                RecordingHaptics.shared.impact(intensity: 0.5)
                 model.cancelRecording()
             } label: {
                 Image(systemName: "xmark")
@@ -634,7 +633,7 @@ struct ThreadView: View {
                 .foregroundStyle(.secondary)
             Spacer(minLength: 0)
             Button {
-                recordingFeedbackTrigger += 1
+                RecordingHaptics.shared.impact(intensity: 0.7)
                 Task { await model.toggleRecording(for: contact, in: context) }
             } label: {
                 Image(systemName: "stop.fill")
@@ -657,7 +656,7 @@ struct ThreadView: View {
         .frame(maxWidth: .infinity, minHeight: 42, alignment: .leading)
         .glassEffect(.regular, in: .capsule)
         .accessibilityAction(named: "Cancel recording") {
-            recordingCancelFeedbackTrigger += 1
+            RecordingHaptics.shared.impact(intensity: 0.5)
             model.cancelRecording()
         }
     }

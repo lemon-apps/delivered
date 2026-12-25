@@ -31,36 +31,19 @@ struct ContactEditorView: View {
 
     var body: some View {
         NavigationStack {
-            Form {
-                Section {
+            ScrollView {
+                VStack(spacing: 22) {
                     VStack(spacing: 12) {
-                        Button {
-                            showingAvatarEditor = true
-                        } label: {
-                            AvatarCircle(
-                                name: trimmedName.isEmpty ? "Someone" : trimmedName,
-                                photoData: photoData,
-                                emoji: avatarEmoji,
-                                colorID: avatarColorID,
-                                size: 104
-                            )
-                            .overlay(alignment: .bottomTrailing) {
-                                Image(systemName: "pencil")
-                                    .font(.system(size: 12, weight: .bold))
-                                    .foregroundStyle(.white)
-                                    .frame(width: 28, height: 28)
-                                    .background(Palette.bubble, in: Circle())
-                                    .overlay {
-                                        Circle().strokeBorder(.white.opacity(0.5), lineWidth: 1)
-                                    }
-                                    .shadow(color: .black.opacity(0.2), radius: 3, y: 1)
-                                    .offset(x: 2, y: 2)
-                            }
-                            .shadow(color: .black.opacity(0.14), radius: 10, y: 4)
-                        }
-                        .buttonStyle(.plain)
+                        AvatarCircle(
+                            name: trimmedName.isEmpty ? "Someone" : trimmedName,
+                            photoData: photoData,
+                            emoji: avatarEmoji,
+                            colorID: avatarColorID,
+                            size: 104
+                        )
+                        .shadow(color: .black.opacity(0.14), radius: 10, y: 4)
+                        .accessibilityElement(children: .ignore)
                         .accessibilityLabel(avatarAccessibilityLabel)
-                        .accessibilityHint("Opens photo, emoji, and initials options")
 
                         Button {
                             showingAvatarEditor = true
@@ -68,6 +51,13 @@ struct ContactEditorView: View {
                             Label(avatarButtonTitle, systemImage: "person.crop.circle")
                         }
                         .buttonStyle(.glass)
+                        .accessibilityHint("Opens photo and emoji options")
+
+                        Text("Use a photo, or pick an emoji with a background color. Without either, initials are shown.")
+                            .font(.footnote)
+                            .foregroundStyle(.secondary)
+                            .multilineTextAlignment(.center)
+                            .padding(.horizontal, 20)
 
                         if let errorMessage {
                             Text(errorMessage)
@@ -77,27 +67,43 @@ struct ContactEditorView: View {
                         }
                     }
                     .frame(maxWidth: .infinity)
-                    .padding(.vertical, 8)
-                } footer: {
-                    Text("Use a photo, or pick an emoji with a background color. Without either, initials are shown.")
-                }
+                    .padding(.top, 8)
 
-                Section("Name") {
-                    TextField("Name", text: $name)
-                        .textInputAutocapitalization(.words)
-                        .autocorrectionDisabled()
-                        .submitLabel(.done)
-                }
+                    VStack(alignment: .leading, spacing: 10) {
+                        Text("Name")
+                            .font(.footnote.weight(.semibold))
+                            .foregroundStyle(.secondary)
+                            .padding(.horizontal, 14)
 
-                if let contact {
-                    Section {
-                        Button("Delete \(contact.name)", role: .destructive) {
+                        TextField("Name", text: $name)
+                            .textInputAutocapitalization(.words)
+                            .autocorrectionDisabled()
+                            .submitLabel(.done)
+                            .padding(.horizontal, 16)
+                            .frame(minHeight: 48)
+                            .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 24, style: .continuous))
+                            .padding(.horizontal, 16)
+                    }
+
+                    if let contact {
+                        Button(role: .destructive) {
                             isConfirmingDelete = true
+                        } label: {
+                            Text("Delete \(contact.name)")
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                                .padding(.horizontal, 16)
+                                .frame(minHeight: 52)
+                                .contentShape(Rectangle())
                         }
+                        .buttonStyle(.plain)
+                        .foregroundStyle(.red)
+                        .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 24, style: .continuous))
+                        .padding(.horizontal, 16)
                     }
                 }
+                .padding(.bottom, 24)
             }
-            .scrollContentBackground(.hidden)
+            .scrollDismissesKeyboard(.interactively)
             .background(DeliveredBackground())
             .navigationTitle(contact == nil ? "New Person" : "Edit Person")
             .navigationBarTitleDisplayMode(.inline)
