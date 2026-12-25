@@ -20,7 +20,8 @@
 <p align="center">
   <a href="https://lemon-apps.github.io/"><strong>Website</strong></a> ·
   <a href="https://lemon-apps.github.io/privacy/"><strong>Privacy Policy</strong></a> ·
-  <a href="https://lemon-apps.github.io/support/"><strong>Support</strong></a>
+  <a href="https://lemon-apps.github.io/support/"><strong>Support</strong></a> ·
+  <a href="https://github.com/lemon-apps/delivered"><strong>Source Code</strong></a>
 </p>
 
 ---
@@ -49,7 +50,7 @@ Delivered feels at home on iPhone: Liquid Glass chrome, iMessage-blue bubbles, a
 | **Share** | Attach photos from your library, take a photo, or choose an image file. Tap a photo to open a full-screen viewer with pinch-to-zoom, double-tap zoom and drag to pan; swipe down to dismiss. |
 | **Keep the thread clear** | Messages are grouped by day with small centered date separators, like Messages — Today, Yesterday, or the date. |
 | **Copy, select or delete one** | Long-press a typed message, a transcript, a voice memo, or a photo for **Copy**, **Select**, and **Delete** — in that order. Deletes are red and ask for confirmation. |
-| **Make it yours** | Tap the avatar and name at the top of a thread to edit that person. Add a photo, or tap the emoji field to open the **emoji keyboard** and choose any emoji with a background color for a contact avatar, just like Contacts. Initials are the fallback. |
+| **Make it yours** | Tap the avatar and name at the top of a thread to edit that person — or create someone new with a name, photo or emoji in one sheet. Tap the emoji field to open the **emoji keyboard** and choose any emoji with a background color for a contact avatar, just like Contacts. Initials are the fallback. |
 | **Back up** | Export everything as a readable zip to Files, AirDrop, or your own backup — audio, transcripts, messages, photos, people and avatars. Restore it on a new iPhone. |
 | **Keep close** | Pin the people you talk to most. Pin is warm amber, delete is red, and a full swipe goes to delete with confirmation. |
 
@@ -72,7 +73,7 @@ Need just one thing? The same long-press menu has **Copy** first, then **Select*
 - Voice memos, transcripts, messages, photos, avatars and contact artwork stay in the app’s private sandbox; audio and images are protected with iOS Data Protection.
 - Light and dark mode, Dynamic Type, VoiceOver, and native iOS 26 Liquid Glass.
 
-The App Store privacy label is **Data Not Collected**. Standard iOS device backups include app data only if you enable them in iOS; Delivered itself contains no networking code. The Settings sheet links to Support and Privacy Policy, which open in Safari only when you tap them.
+The App Store privacy label is **Data Not Collected**. Standard iOS device backups include app data only if you enable them in iOS; Delivered itself contains no networking code. The Settings sheet links to Support, Privacy Policy, and the Source Code on GitHub, which open in Safari only when you tap them.
 
 ## App Store preview
 
@@ -129,6 +130,6 @@ docs/app-store/demo-assets/   original CC0 demo artwork
 ---
 
 <p align="center">
-  <sub>Delivered for iPhone · iOS 26 or later · <a href="https://lemon-apps.github.io/privacy/">Privacy</a> · <a href="https://lemon-apps.github.io/support/">Support</a><br>
-  Preparing for App Store release; source is private for now.</sub>
+  <sub>Delivered for iPhone · iOS 26 or later · <a href="https://lemon-apps.github.io/privacy/">Privacy</a> · <a href="https://lemon-apps.github.io/support/">Support</a> · <a href="https://github.com/lemon-apps/delivered">Source Code</a><br>
+  Preparing for App Store release; source is public on GitHub.</sub>
 </p>

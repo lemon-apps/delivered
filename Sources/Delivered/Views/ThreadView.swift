@@ -47,49 +47,33 @@ struct ThreadView: View {
     var body: some View {
         messageList
             .background(DeliveredBackground())
-            .navigationTitle(contact.name)
+            .navigationTitle("")
             .navigationBarTitleDisplayMode(.inline)
             .navigationBarBackButtonHidden(isSelecting)
             .toolbar {
-                ToolbarItem(placement: .principal) {
-                    if isSelecting {
+                if isSelecting {
+                    ToolbarItem(placement: .principal) {
                         Text(selectionTitle)
                             .font(.headline)
                             .lineLimit(1)
-                    } else {
-                        Button {
-                            showingContactEditor = true
-                        } label: {
-                            VStack(spacing: 2) {
-                                ContactAvatar(contact: contact, size: 44)
-
-                                HStack(spacing: 3) {
-                                    Text(contact.name)
-                                        .font(.caption.weight(.semibold))
-                                        .lineLimit(1)
-                                    Image(systemName: "chevron.right")
-                                        .font(.system(size: 9, weight: .bold))
-                                        .foregroundStyle(.secondary)
-                                }
-                                .foregroundStyle(.primary)
-                                .padding(.horizontal, 10)
-                                .padding(.vertical, 3)
-                                .glassEffect(.regular, in: .capsule)
-                            }
-                        }
-                        .buttonStyle(.plain)
-                        .accessibilityElement(children: .ignore)
-                        .accessibilityLabel("Edit \(contact.name)")
-                        .accessibilityHint("Opens contact editor")
                     }
-                }
-                ToolbarItem(placement: .topBarTrailing) {
-                    if isSelecting {
+                    ToolbarItem(placement: .topBarTrailing) {
                         Button("Done") { exitSelection() }
                             .fontWeight(.semibold)
                             .foregroundStyle(.primary)
                             .tint(.primary)
                     }
+                }
+            }
+            .safeAreaInset(edge: .top, spacing: 0) {
+                if !isSelecting {
+                    Color.clear.frame(height: 46)
+                }
+            }
+            .overlay(alignment: .top) {
+                if !isSelecting {
+                    contactHeaderButton
+                        .padding(.top, -54)
                 }
             }
             .safeAreaInset(edge: .bottom, spacing: 0) {
@@ -184,6 +168,34 @@ struct ThreadView: View {
             get: { model.alertMessage != nil },
             set: { if !$0 { model.alertMessage = nil } }
         )
+    }
+
+    private var contactHeaderButton: some View {
+        Button {
+            showingContactEditor = true
+        } label: {
+            VStack(spacing: 2) {
+                ContactAvatar(contact: contact, size: 66)
+
+                HStack(spacing: 3) {
+                    Text(contact.name)
+                        .font(.caption.weight(.semibold))
+                        .lineLimit(1)
+                    Image(systemName: "chevron.right")
+                        .font(.system(size: 9, weight: .bold))
+                        .foregroundStyle(.secondary)
+                }
+                .foregroundStyle(.primary)
+                .padding(.horizontal, 10)
+                .padding(.vertical, 3)
+                .glassEffect(.regular, in: .capsule)
+            }
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("Edit \(contact.name)")
+        .accessibilityHint("Opens contact editor")
     }
 
     private var deleteIsPresented: Binding<Bool> {

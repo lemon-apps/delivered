@@ -66,6 +66,10 @@ struct SettingsView: View {
                     Link(destination: URL(string: "https://lemon-apps.github.io/privacy/")!) {
                         Label("Privacy Policy", systemImage: "hand.raised")
                     }
+
+                    Link(destination: URL(string: "https://github.com/lemon-apps/delivered")!) {
+                        Label("Source Code", systemImage: "chevron.left.forwardslash.chevron.right")
+                    }
                 } header: {
                     Text("Help & Privacy")
                 } footer: {

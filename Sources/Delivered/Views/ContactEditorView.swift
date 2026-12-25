@@ -3,8 +3,23 @@ import SwiftData
 import SwiftUI
 import UIKit
 
-/// Create a person (contact == nil) or edit one: a name and an optional
-/// avatar — a photo, or an emoji on a coloured background.
+enum AvatarMode: String, CaseIterable, Identifiable {
+    case photo
+    case emoji
+
+    var id: String { rawValue }
+
+    var title: String {
+        switch self {
+        case .photo: return "Photo"
+        case .emoji: return "Emoji"
+        }
+    }
+}
+
+/// Create a person or edit one: name, avatar photo or emoji on a colour, and
+/// delete for an existing person. Avatar changes are drafted here and saved with
+/// Create / Save.
 struct ContactEditorView: View {
     @Environment(\.modelContext) private var context
     @Environment(\.dismiss) private var dismiss
@@ -14,63 +29,46 @@ struct ContactEditorView: View {
 
     @State private var name: String
     @State private var photoData: Data?
-    @State private var avatarEmoji: String?
-    @State private var avatarColorID: String?
-    @State private var showingAvatarEditor = false
+    @State private var mode: AvatarMode
+    @State private var draftEmoji: String
+    @State private var draftColorID: String
+    @State private var photoItem: PhotosPickerItem?
+    @State private var isLoadingPhoto = false
+    @State private var photoError: String?
     @State private var isConfirmingDelete = false
     @State private var errorMessage: String?
 
     init(contact: Contact?, onCreated: ((Contact) -> Void)? = nil) {
         self.contact = contact
         self.onCreated = onCreated
+        let existingEmoji = AvatarPalette.sanitizedEmoji(contact?.avatarEmoji ?? "")
         _name = State(initialValue: contact?.name ?? "")
         _photoData = State(initialValue: contact?.photoData)
-        _avatarEmoji = State(initialValue: contact?.avatarEmoji)
-        _avatarColorID = State(initialValue: contact?.avatarColorID)
+        _mode = State(initialValue: existingEmoji.isEmpty ? .photo : .emoji)
+        _draftEmoji = State(initialValue: existingEmoji.isEmpty ? "🙂" : existingEmoji)
+        _draftColorID = State(initialValue: AvatarPalette.option(for: contact?.avatarColorID).id)
     }
 
     var body: some View {
         NavigationStack {
             ScrollView {
-                VStack(spacing: 22) {
-                    VStack(spacing: 12) {
-                        AvatarCircle(
-                            name: trimmedName.isEmpty ? "Someone" : trimmedName,
-                            photoData: photoData,
-                            emoji: avatarEmoji,
-                            colorID: avatarColorID,
-                            size: 104,
-                            showsBorder: false
-                        )
-                        .shadow(color: .black.opacity(0.14), radius: 10, y: 4)
-                        .accessibilityElement(children: .ignore)
-                        .accessibilityLabel(avatarAccessibilityLabel)
-
-                        Button {
-                            showingAvatarEditor = true
-                        } label: {
-                            Label(avatarButtonTitle, systemImage: "person.crop.circle")
-                                .foregroundStyle(.primary)
-                        }
-                        .buttonStyle(.glass)
-                        .tint(.primary)
-                        .accessibilityHint("Opens photo and emoji options")
-
-                        if let errorMessage {
-                            Text(errorMessage)
-                                .font(.footnote)
-                                .foregroundStyle(.red)
-                                .multilineTextAlignment(.center)
-                        }
-                    }
+                VStack(alignment: .leading, spacing: 18) {
+                    AvatarCircle(
+                        name: trimmedName.isEmpty ? "Someone" : trimmedName,
+                        photoData: mode == .photo ? photoData : nil,
+                        emoji: mode == .emoji ? draftEmoji : nil,
+                        colorID: draftColorID,
+                        size: 104,
+                        showsBorder: false
+                    )
+                    .shadow(color: .black.opacity(0.14), radius: 10, y: 4)
                     .frame(maxWidth: .infinity)
                     .padding(.top, 8)
+                    .accessibilityElement(children: .ignore)
+                    .accessibilityLabel(avatarAccessibilityLabel)
 
                     VStack(alignment: .leading, spacing: 10) {
-                        Text("Name")
-                            .font(.footnote.weight(.semibold))
-                            .foregroundStyle(.secondary)
-                            .padding(.horizontal, 14)
+                        sectionHeader("Name")
 
                         TextField("Name", text: $name)
                             .textInputAutocapitalization(.words)
@@ -82,20 +80,53 @@ struct ContactEditorView: View {
                             .padding(.horizontal, 16)
                     }
 
+                    Picker("Avatar style", selection: $mode) {
+                        ForEach(AvatarMode.allCases) { mode in
+                            Text(mode.title).tag(mode)
+                        }
+                    }
+                    .pickerStyle(.segmented)
+                    .frame(maxWidth: .infinity)
+                    .padding(.horizontal, 16)
+                    .accessibilityLabel("Avatar style")
+
+                    switch mode {
+                    case .photo:
+                        photoSection
+                    case .emoji:
+                        emojiSection
+                        colorSection
+                    }
+
+                    if let photoError {
+                        Text(photoError)
+                            .font(.footnote)
+                            .foregroundStyle(.red)
+                            .padding(.horizontal, 20)
+                    }
+
+                    if let errorMessage {
+                        Text(errorMessage)
+                            .font(.footnote)
+                            .foregroundStyle(.red)
+                            .multilineTextAlignment(.center)
+                            .frame(maxWidth: .infinity)
+                            .padding(.horizontal, 20)
+                    }
+
                     if let contact {
                         Button(role: .destructive) {
                             isConfirmingDelete = true
                         } label: {
                             Text("Delete \(contact.name)")
-                                .frame(maxWidth: .infinity, alignment: .leading)
-                                .padding(.horizontal, 16)
-                                .frame(minHeight: 52)
+                                .font(.body)
+                                .frame(maxWidth: .infinity)
+                                .padding(.vertical, 10)
                                 .contentShape(Rectangle())
                         }
                         .buttonStyle(.plain)
                         .foregroundStyle(.red)
-                        .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 24, style: .continuous))
-                        .padding(.horizontal, 16)
+                        .padding(.top, 6)
                     }
                 }
                 .padding(.bottom, 24)
@@ -117,13 +148,19 @@ struct ContactEditorView: View {
                         .disabled(trimmedName.isEmpty)
                 }
             }
-            .sheet(isPresented: $showingAvatarEditor) {
-                AvatarEditorView(
-                    name: trimmedName.isEmpty ? "Someone" : trimmedName,
-                    photoData: $photoData,
-                    emoji: $avatarEmoji,
-                    colorID: $avatarColorID
+            .onChange(of: photoItem) { _, item in
+                loadPhoto(item)
+            }
+            .onChange(of: mode) { _, newMode in
+                UIApplication.shared.sendAction(
+                    #selector(UIResponder.resignFirstResponder),
+                    to: nil,
+                    from: nil,
+                    for: nil
                 )
+                if newMode == .emoji, draftEmoji.isEmpty {
+                    draftEmoji = "🙂"
+                }
             }
             .alert(
                 "Delete “\(contact?.name ?? "")”?",
@@ -141,33 +178,190 @@ struct ContactEditorView: View {
         name.trimmingCharacters(in: .whitespacesAndNewlines)
     }
 
-    private var hasAvatar: Bool {
-        (avatarEmoji?.isEmpty == false) || photoData != nil
-    }
-
-    private var avatarButtonTitle: String {
-        hasAvatar ? "Edit Avatar" : "Add Photo or Emoji"
-    }
-
     private var avatarAccessibilityLabel: String {
-        if let avatarEmoji, !avatarEmoji.isEmpty {
-            let colorName = AvatarPalette.option(for: avatarColorID).name.lowercased()
-            return "Emoji avatar \(avatarEmoji) on \(colorName) background"
+        if mode == .emoji, !draftEmoji.isEmpty {
+            let colorName = AvatarPalette.option(for: draftColorID).name.lowercased()
+            return "Emoji avatar \(draftEmoji) on \(colorName) background"
         }
-        if photoData != nil {
+        if mode == .photo, photoData != nil {
             return "Photo avatar"
         }
         return "Initials avatar"
     }
 
+    private func sectionHeader(_ title: String) -> some View {
+        Text(title)
+            .font(.footnote.weight(.semibold))
+            .foregroundStyle(.secondary)
+            .padding(.horizontal, 14)
+    }
+
+    @ViewBuilder
+    private var photoSection: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            sectionHeader("Photo")
+
+            VStack(alignment: .leading, spacing: 12) {
+                if photoData != nil {
+                    PhotosPicker(selection: $photoItem, matching: .images) {
+                        Label("Change Photo", systemImage: "photo")
+                            .foregroundStyle(.primary)
+                    }
+                    .buttonStyle(.glass)
+                    .tint(.primary)
+
+                    Button("Remove Photo", role: .destructive) {
+                        photoData = nil
+                    }
+                    .font(.subheadline)
+                } else {
+                    PhotosPicker(selection: $photoItem, matching: .images) {
+                        Label("Choose Photo", systemImage: "photo")
+                            .foregroundStyle(.primary)
+                    }
+                    .buttonStyle(.glass)
+                    .tint(.primary)
+                }
+
+                if isLoadingPhoto {
+                    HStack(spacing: 8) {
+                        ProgressView()
+                        Text("Loading photo…")
+                            .font(.subheadline)
+                            .foregroundStyle(.secondary)
+                    }
+                }
+            }
+            .padding(16)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 24, style: .continuous))
+            .padding(.horizontal, 16)
+        }
+    }
+
+    private var emojiSection: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            sectionHeader("Emoji")
+
+            ZStack {
+                HStack(spacing: 12) {
+                    Text(draftEmoji.isEmpty ? "Pick an emoji" : draftEmoji)
+                        .font(draftEmoji.isEmpty ? .body : .system(size: 30))
+                        .foregroundStyle(draftEmoji.isEmpty ? .secondary : .primary)
+                        .frame(minWidth: 36)
+
+                    Text(draftEmoji.isEmpty ? "Choose an emoji" : "Change emoji")
+                        .font(.body.weight(.medium))
+
+                    Spacer(minLength: 0)
+
+                    Image(systemName: "face.smiling")
+                        .font(.title3)
+                        .foregroundStyle(.secondary)
+                }
+                .padding(.horizontal, 16)
+                .frame(maxWidth: .infinity, minHeight: 56)
+                .background(
+                    Color.primary.opacity(0.05),
+                    in: RoundedRectangle(cornerRadius: 18, style: .continuous)
+                )
+                .accessibilityHidden(true)
+
+                EmojiKeyboardField(emoji: $draftEmoji)
+                    .frame(height: 56)
+            }
+            .padding(.horizontal, 16)
+        }
+    }
+
+    private var colorSection: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            sectionHeader("Background Color")
+
+            LazyVGrid(
+                columns: Array(repeating: GridItem(.flexible(), spacing: 8), count: 6),
+                spacing: 12
+            ) {
+                ForEach(AvatarPalette.options) { option in
+                    let selected = draftColorID == option.id
+                    Button {
+                        draftColorID = option.id
+                    } label: {
+                        ZStack {
+                            Circle()
+                                .fill(option.color.gradient)
+                            if selected {
+                                Image(systemName: "checkmark")
+                                    .font(.system(size: 15, weight: .bold))
+                                    .foregroundStyle(
+                                        option.id == "yellow"
+                                            ? Color.black.opacity(0.72)
+                                            : Color.white
+                                    )
+                                    .shadow(color: .black.opacity(0.16), radius: 1, y: 1)
+                            }
+                        }
+                        .frame(width: 42, height: 42)
+                        .overlay {
+                            Circle()
+                                .strokeBorder(
+                                    .white.opacity(selected ? 0.9 : 0.3),
+                                    lineWidth: selected ? 2 : 0.7
+                                )
+                        }
+                        .shadow(color: option.color.opacity(0.28), radius: 3, y: 1)
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel("\(option.name) background")
+                    .accessibilityAddTraits(selected ? .isSelected : [])
+                }
+            }
+            .padding(.horizontal, 16)
+            .padding(.vertical, 18)
+            .frame(maxWidth: .infinity)
+            .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 24, style: .continuous))
+            .padding(.horizontal, 16)
+        }
+    }
+
+    private func loadPhoto(_ item: PhotosPickerItem?) {
+        guard let item else { return }
+        isLoadingPhoto = true
+        Task { @MainActor in
+            defer { isLoadingPhoto = false }
+            do {
+                if let data = try await item.loadTransferable(type: Data.self),
+                   let processed = ContactPhoto.process(data) {
+                    photoData = processed
+                    photoError = nil
+                } else {
+                    photoError = "That photo couldn’t be loaded. Try another one."
+                }
+            } catch {
+                photoError = "That photo couldn’t be loaded. Try another one."
+            }
+        }
+    }
+
     private func save() {
         guard !trimmedName.isEmpty else { return }
-        let finalEmoji = avatarEmoji.flatMap { value -> String? in
-            let cleaned = AvatarPalette.sanitizedEmoji(value)
-            return cleaned.isEmpty ? nil : cleaned
+
+        let finalEmoji: String?
+        let finalColorID: String?
+        let finalPhoto: Data?
+
+        switch mode {
+        case .photo:
+            finalEmoji = nil
+            finalColorID = nil
+            finalPhoto = photoData
+        case .emoji:
+            let cleaned = AvatarPalette.sanitizedEmoji(draftEmoji)
+            guard !cleaned.isEmpty else { return }
+            finalEmoji = cleaned
+            finalColorID = AvatarPalette.option(for: draftColorID).id
+            finalPhoto = nil
         }
-        let finalColorID = finalEmoji == nil ? nil : AvatarPalette.option(for: avatarColorID).id
-        let finalPhoto = finalEmoji == nil ? photoData : nil
 
         if let contact {
             contact.name = trimmedName

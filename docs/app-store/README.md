@@ -19,7 +19,7 @@ steps".
 | Mockups of the App Store page and full gallery | [`preview/`](preview/) |
 | Privacy manifest (`PrivacyInfo.xcprivacy`) | `Sources/Delivered/PrivacyInfo.xcprivacy` |
 | Bundle ID | `io.github.lemon-apps.delivered` |
-| Code repo (private) | https://github.com/lemon-apps/delivered |
+| Code repo (public) | https://github.com/lemon-apps/delivered |
 
 Screenshot set (in order):
 
@@ -137,7 +137,7 @@ From [`listing.md`](listing.md):
 - **Force-quit while recording**: normal backgrounding/locking and system termination save an
   Interrupted memo; an abrupt crash/kill recovers via a journal marker only if the audio file is
   still readable (an unfinalized m4a may be discarded).
-- **Open sourcing** is on hold. The code repo is private; when ready, the site repo link can be
-  added to the About section.
+- **Source** is public at https://github.com/lemon-apps/delivered and is linked from Settings →
+  Source Code; the site/support page links to it as well.
 - **"A year ago today"** and **in-app lock** are intentionally not in v1 (use iOS's long-press →
   Require Face ID).
