@@ -94,6 +94,14 @@ final class ThreadModel: ObservableObject {
 
         stopPlayback()
 
+        // Show the recording pill right away and let the UI draw it while the
+        // audio session warms up, instead of blocking the first frame.
+        isRecording = true
+        recordingElapsed = 0
+        recordingLevels = []
+        await Task.yield()
+        guard isRecording else { return }
+
         do {
             try AudioFiles.prepareDirectory()
 
@@ -105,6 +113,10 @@ final class ThreadModel: ObservableObject {
             let recorder = try AVAudioRecorder(url: url, settings: recordingSettings)
             recorder.isMeteringEnabled = true
             guard recorder.record() else {
+                isRecording = false
+                recordingElapsed = 0
+                recordingLevels = []
+                try? session.setActive(false, options: .notifyOthersOnDeactivation)
                 alertMessage = "The recording could not start. Please try again."
                 return
             }
@@ -113,9 +125,6 @@ final class ThreadModel: ObservableObject {
             recordingURL = url
             pendingContact = contact
             pendingContext = context
-            recordingElapsed = 0
-            recordingLevels = []
-            isRecording = true
             RecordingJournal.save(RecordingMarker(
                 contactID: contact.id,
                 fileName: url.lastPathComponent,
@@ -137,6 +146,9 @@ final class ThreadModel: ObservableObject {
                 }
             }
         } catch {
+            isRecording = false
+            recordingElapsed = 0
+            recordingLevels = []
             try? session.setActive(false, options: .notifyOthersOnDeactivation)
             alertMessage = "The recording could not start: \(error.localizedDescription)"
         }
@@ -146,7 +158,17 @@ final class ThreadModel: ObservableObject {
         recordingTask?.cancel()
         recordingTask = nil
 
-        guard let recorder else { return }
+        guard let recorder else {
+            // Recording was cancelled/interrupted while still starting up.
+            isRecording = false
+            recordingElapsed = 0
+            recordingLevels = []
+            pendingContact = nil
+            pendingContext = nil
+            RecordingJournal.clear()
+            try? session.setActive(false, options: .notifyOthersOnDeactivation)
+            return
+        }
         let duration = max(recorder.currentTime, recordingElapsed)
         recorder.stop()
         self.recorder = nil
