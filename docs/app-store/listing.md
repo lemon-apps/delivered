@@ -26,7 +26,7 @@ WHY DELIVERED IS DIFFERENT
 
 • No one replies. There are no fake contacts, no “not delivered” errors, and no read receipts.
 • Everything stays on your iPhone. No servers, no account, no analytics, no ads.
-• Your words are yours. Export all of your people, voice memos, transcripts, messages, and photos to a plain zip whenever you like.
+• Your words are yours. Export all of your people, voice memos, transcripts, messages, photos, and backgrounds to a plain zip whenever you like.
 
 WHAT YOU CAN DO
 
@@ -36,7 +36,8 @@ WHAT YOU CAN DO
 • Find: search across your memos, transcripts, messages, names, and dates.
 • Gather: select memos and messages to copy their text and transcripts in order — ready to paste into another app — or delete them with a confirmation. Long-press any message, transcript, or photo to copy or delete that single item.
 • Keep people close: add a photo, or pick any emoji from the emoji keyboard with a background color, and pin the people you talk to most.
-• Back up: export everything as a readable file to Files, AirDrop, or your own backup. Restore it on a new phone.
+• Set the scene: give each thread its own background — a custom color with your choice of finish, a photo from your library, or a quiet living background like snowfall, embers, fireflies, stars, aurora, petals, bokeh, or rain.
+• Back up: export everything as a readable file to Files, AirDrop, or your own backup, including each thread’s background. Restore it on a new phone.
 
 QUIET BY DESIGN
 

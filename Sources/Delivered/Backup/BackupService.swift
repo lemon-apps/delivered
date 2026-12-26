@@ -75,8 +75,9 @@ struct ImportSummary {
 enum BackupService {
     static let formatName = "delivered-export"
     /// v2 adds photos and GIFs (`image` in export.json, files under `images/`).
-    /// Older v1 exports still restore.
-    static let formatVersion = 2
+    /// v3 adds per-thread backgrounds (`background`, plus `backgrounds/` files
+    /// for custom photos). Older v1 and v2 exports still restore.
+    static let formatVersion = 3
     static let oldestReadableVersion = 1
 
     // MARK: - Export
@@ -89,6 +90,7 @@ enum BackupService {
         var photoEntries: [ZipArchive.Entry] = []
         var audioEntries: [ZipArchive.Entry] = []
         var imageEntries: [ZipArchive.Entry] = []
+        var backgroundEntries: [ZipArchive.Entry] = []
 
         for contact in contacts {
             var photoPath: String?
@@ -96,6 +98,15 @@ enum BackupService {
                 let path = "photos/\(contact.id.uuidString).\(photoExtension(for: data))"
                 photoPath = path
                 photoEntries.append(.init(name: path, data: data))
+            }
+
+            var backgroundPhotoPath: String?
+            if let background = contact.background, background.kind == .photo,
+               let fileName = background.photoFileName,
+               let data = BackgroundFiles.data(for: fileName) {
+                let path = "backgrounds/\(fileName)"
+                backgroundPhotoPath = path
+                backgroundEntries.append(.init(name: path, data: data))
             }
 
             let ordered = (contact.messages ?? []).sorted(by: isOrderedBefore)
@@ -139,6 +150,8 @@ enum BackupService {
                 photo: photoPath,
                 emoji: contact.avatarEmoji,
                 emojiColor: contact.avatarEmoji == nil ? nil : contact.avatarColorID,
+                background: contact.background,
+                backgroundPhoto: backgroundPhotoPath,
                 messages: exportedMessages
             ))
         }
@@ -161,6 +174,7 @@ enum BackupService {
         entries.append(contentsOf: photoEntries)
         entries.append(contentsOf: audioEntries)
         entries.append(contentsOf: imageEntries)
+        entries.append(contentsOf: backgroundEntries)
 
         let archive = ZipArchive.makeArchive(entries: entries)
 
@@ -207,6 +221,7 @@ enum BackupService {
         var summary = ImportSummary()
         try AudioFiles.prepareDirectory()
         try ImageFiles.prepareDirectory()
+        try BackgroundFiles.prepareDirectory()
 
         for exportedContact in manifest.contacts {
             guard let contactID = UUID(uuidString: exportedContact.id),
@@ -237,6 +252,12 @@ enum BackupService {
                    let photoPath = exportedContact.photo,
                    let photo = entries[photoPath] {
                     created.photoData = photo
+                }
+                if let restoredBackground = restoreBackground(
+                    exportedContact,
+                    entries: entries
+                ) {
+                    created.background = restoredBackground
                 }
                 context.insert(created)
                 contactsByID[contactID] = created
@@ -340,6 +361,40 @@ enum BackupService {
     }
 
     // MARK: - Helpers
+
+    /// Validates an exported background, writing its photo into Backgrounds/
+    /// when present. A photo background with a missing/unreadable file falls
+    /// back to the standard backdrop rather than showing an empty screen.
+    private static func restoreBackground(
+        _ exported: BackupContact,
+        entries: [String: Data]
+    ) -> ThreadBackground? {
+        guard var background = exported.background else { return nil }
+        guard background.kind == .photo else {
+            background.photoFileName = nil
+            return background
+        }
+        guard let photoPath = exported.backgroundPhoto,
+              let data = entries[photoPath],
+              ImageFiles.dimensions(for: data) != nil else {
+            return nil
+        }
+        let candidate = URL(fileURLWithPath: photoPath).lastPathComponent
+        let ext = ImageFiles.fileExtension(for: candidate)
+        let supported = ["jpg", "jpeg", "png"].contains(ext)
+        let fileName = (isSafeFileName(candidate) && supported)
+            ? candidate
+            : BackgroundFiles.newFileName()
+        let destination = BackgroundFiles.url(for: fileName)
+        do {
+            try data.write(to: destination, options: .atomic)
+        } catch {
+            return nil
+        }
+        BackgroundFiles.protect(destination)
+        background.photoFileName = fileName
+        return background
+    }
 
     private static func isOrderedBefore(_ a: Message, _ b: Message) -> Bool {
         if a.createdAt != b.createdAt { return a.createdAt < b.createdAt }

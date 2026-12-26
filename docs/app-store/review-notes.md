@@ -13,6 +13,12 @@ How to test:
    talk to?” (or the floating + button). A name is required. In the New Person sheet, enter the
    name above the Photo/Emoji toggle; choose a photo, or pick any emoji from the emoji keyboard
    with a background color (Contacts-style); leave it on an empty photo to keep their initials.
+   Below the avatar controls, tap the **Background** preview to give this thread a background:
+   Colors (Quick Looks, or one hue slider, five finish chips, Depth and Calm ↔ Vivid sliders,
+   and Match Avatar), Motion (eight local animated backgrounds — Snowfall, Embers, Fireflies,
+   Starfield, Aurora, Petals, Bokeh, Rain — drawn with Canvas and respecting Reduce Motion),
+   or Photo (the system photo picker, with Dim and Blur sliders). Backgrounds are stored only on
+   this device.
 2. Open the thread and tap the microphone button to record a voice memo. The first time, iOS asks
    for microphone permission. Tap the stop button to finish; the memo appears as a bubble.
 3. Tap play on a bubble to listen to a voice memo; tap again to pause, or tap/drag the waveform
@@ -37,9 +43,9 @@ How to test:
    timer, cancel (×) and red stop button appear inside the same capsule. Cancel discards; stop
    saves. Calls/Siri/locking/backgrounding stop and save a partial memo labeled “Interrupted”.
 7. Tap the gear (Settings) at the top right of the main screen → Export Everything to create a
-   zip backup via the system share sheet (includes audio, transcripts, messages, photos and
-   avatars); Restore from Export brings it back. The Settings sheet also links to Support,
-   Privacy Policy, and the Source Code on GitHub (opens Safari).
+   zip backup via the system share sheet (includes audio, transcripts, messages, photos,
+   avatars and thread backgrounds); Restore from Export brings it back. The Settings sheet also
+   links to Support, Privacy Policy, and the Source Code on GitHub (opens Safari).
 8. Search at the top of the main screen finds words in transcripts, typed messages, names, and
    dates (for example “December 23”). Messages in a thread are grouped by day with small centered
    date separators (“Today”, “Yesterday”, or the date).

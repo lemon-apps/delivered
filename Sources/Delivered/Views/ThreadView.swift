@@ -46,16 +46,17 @@ struct ThreadView: View {
 
     var body: some View {
         messageList
-            .background(DeliveredBackground())
+            .background {
+                ThreadBackgroundView(background: contact.background)
+                    .ignoresSafeArea()
+            }
             .navigationTitle("")
             .navigationBarTitleDisplayMode(.inline)
             .navigationBarBackButtonHidden(isSelecting)
             .toolbar {
                 if isSelecting {
                     ToolbarItem(placement: .principal) {
-                        Text(selectionTitle)
-                            .font(.headline)
-                            .lineLimit(1)
+                        selectionTitleView
                     }
                     ToolbarItem(placement: .topBarTrailing) {
                         Button("Done") { exitSelection() }
@@ -212,6 +213,7 @@ struct ThreadView: View {
             ScrollView {
                 if messages.isEmpty {
                     emptyState
+                        .containerRelativeFrame(.vertical)
                 } else {
                     LazyVStack(alignment: .trailing, spacing: 10) {
                         ForEach(Array(messages.enumerated()), id: \.element.id) { index, message in
@@ -220,13 +222,10 @@ struct ThreadView: View {
                                     message.createdAt,
                                     inSameDayAs: messages[index - 1].createdAt
                                 ) {
-                                Text(daySeparatorText(for: message.createdAt))
-                                    .font(.caption.weight(.semibold))
-                                    .foregroundStyle(.secondary)
-                                    .frame(maxWidth: .infinity, alignment: .center)
-                                    .padding(.top, index == 0 ? 0 : 8)
-                                    .padding(.bottom, 2)
-                                    .accessibilityAddTraits(.isHeader)
+                                daySeparatorView(
+                                    for: message.createdAt,
+                                    topPadding: index == 0 ? 0 : 8
+                                )
                             }
 
                             let selected = selectedMessageIDs.contains(message.id)
@@ -380,7 +379,8 @@ struct ThreadView: View {
                 },
                 onDelete: {
                     pendingDelete = message
-                }
+                },
+                floatsOverBackground: contact.background != nil
             )
         }
     }
@@ -413,7 +413,23 @@ struct ThreadView: View {
         return date.formatted(.dateTime.year().month(.abbreviated).day())
     }
 
+    @ViewBuilder
     private var emptyState: some View {
+        if contact.background == nil {
+            emptyStateContent
+                .padding(.horizontal, 32)
+                .padding(.top, 160)
+        } else {
+            emptyStateContent
+                .padding(.horizontal, 22)
+                .padding(.vertical, 18)
+                .glassEffect(.regular, in: RoundedRectangle(cornerRadius: 24, style: .continuous))
+                .padding(.horizontal, 32)
+                .padding(.top, 150)
+        }
+    }
+
+    private var emptyStateContent: some View {
         VStack(spacing: 8) {
             Text("Say it out loud.")
                 .font(.title3.weight(.medium))
@@ -424,8 +440,45 @@ struct ThreadView: View {
                 .multilineTextAlignment(.center)
         }
         .frame(maxWidth: .infinity)
-        .padding(.horizontal, 32)
-        .padding(.top, 160)
+    }
+
+    @ViewBuilder
+    private var selectionTitleView: some View {
+        if contact.background == nil {
+            Text(selectionTitle)
+                .font(.headline)
+                .lineLimit(1)
+        } else {
+            Text(selectionTitle)
+                .font(.subheadline.weight(.semibold))
+                .lineLimit(1)
+                .padding(.horizontal, 12)
+                .padding(.vertical, 6)
+                .glassEffect(.regular, in: .capsule)
+        }
+    }
+
+    @ViewBuilder
+    private func daySeparatorView(for date: Date, topPadding: CGFloat) -> some View {
+        let text = daySeparatorText(for: date)
+        Group {
+            if contact.background == nil {
+                Text(text)
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(.secondary)
+            } else {
+                Text(text)
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(.primary)
+                    .padding(.horizontal, 11)
+                    .padding(.vertical, 5)
+                    .glassEffect(.regular, in: .capsule)
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .center)
+        .padding(.top, topPadding)
+        .padding(.bottom, 2)
+        .accessibilityAddTraits(.isHeader)
     }
 
     private func deleteExplanation(for message: Message) -> String {
@@ -1180,6 +1233,7 @@ struct VoiceBubble: View {
     let onCopy: () -> Void
     let onSelect: () -> Void
     let onDelete: () -> Void
+    var floatsOverBackground: Bool = false
 
     @State private var isExpanded = true
 
@@ -1194,7 +1248,8 @@ struct VoiceBubble: View {
         onSeek: @escaping (Double) -> Void,
         onCopy: @escaping () -> Void,
         onSelect: @escaping () -> Void,
-        onDelete: @escaping () -> Void
+        onDelete: @escaping () -> Void,
+        floatsOverBackground: Bool = false
     ) {
         self.message = message
         self.isPlaying = isPlaying
@@ -1207,6 +1262,7 @@ struct VoiceBubble: View {
         self.onCopy = onCopy
         self.onSelect = onSelect
         self.onDelete = onDelete
+        self.floatsOverBackground = floatsOverBackground
     }
 
     private var transcript: String? {
@@ -1298,15 +1354,25 @@ struct VoiceBubble: View {
             }
 
             if message.wasInterrupted {
-                HStack(spacing: 4) {
+                let interrupted = HStack(spacing: 4) {
                     Image(systemName: "exclamationmark.circle.fill")
                     Text("Interrupted")
                 }
                 .font(.caption2.weight(.medium))
-                .foregroundStyle(Palette.pin)
-                .padding(.trailing, 4)
                 .accessibilityElement(children: .combine)
                 .accessibilityLabel("Interrupted recording")
+
+                if floatsOverBackground {
+                    interrupted
+                        .foregroundStyle(.primary)
+                        .padding(.horizontal, 9)
+                        .padding(.vertical, 5)
+                        .glassEffect(.regular, in: .capsule)
+                } else {
+                    interrupted
+                        .foregroundStyle(Palette.pin)
+                        .padding(.trailing, 4)
+                }
             }
 
             if isExpanded {

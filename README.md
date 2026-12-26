@@ -50,8 +50,9 @@ Delivered feels at home on iPhone: Liquid Glass chrome, iMessage-blue bubbles, a
 | **Share** | Attach photos from your library, take a photo, or choose an image file. Tap a photo to open a full-screen viewer with pinch-to-zoom, double-tap zoom and drag to pan; swipe down to dismiss. |
 | **Keep the thread clear** | Messages are grouped by day with small centered date separators, like Messages — Today, Yesterday, or the date. |
 | **Copy, select or delete one** | Long-press a typed message, a transcript, a voice memo, or a photo for **Copy**, **Select**, and **Delete** — in that order. Deletes are red and ask for confirmation. |
-| **Make it yours** | Tap the avatar and name at the top of a thread to edit that person — or create someone new with a name, photo or emoji in one sheet. Tap the emoji field to open the **emoji keyboard** and choose any emoji with a background color for a contact avatar, just like Contacts. Initials are the fallback. |
-| **Back up** | Export everything as a readable zip to Files, AirDrop, or your own backup — audio, transcripts, messages, photos, people and avatars. Restore it on a new iPhone. |
+| **Make it yours** | Tap the avatar and name at the top of a thread to edit that person — or create someone new with a name, photo or emoji in one sheet. Choose a photo, or tap the emoji field to open the **emoji keyboard** and pick any emoji with a background color for a contact avatar, just like Contacts. Initials are the fallback. |
+| **Set the scene** | Give any thread its own background, right below their avatar in Edit Person. Shape a **color** with one hue slider, five finishes (Glow, Fade, Dusk, Mist, Mesh) and two mood sliders, or tap **Match Avatar**. Choose a **photo** and tune Dim and Blur. Or pick a living **Motion** background — Snowfall, Embers, Fireflies, Starfield, Aurora, Petals, Bokeh or Rain — drawn on-device with Canvas. Living backgrounds pause when you leave the app, turn into still frames with Reduce Motion, and lighten to 15 fps in Low Power Mode. |
+| **Back up** | Export everything as a readable zip to Files, AirDrop, or your own backup — audio, transcripts, messages, photos, people, avatars and backgrounds. Restore it on a new iPhone. |
 | **Keep close** | Pin the people you talk to most. Pin is warm amber, delete is red, and a full swipe goes to delete with confirmation. |
 
 ## Select. Copy. Paste.
@@ -70,7 +71,8 @@ Need just one thing? The same long-press menu has **Copy** first, then **Select*
 - **No servers, no analytics, no crash reporting, no third-party SDKs.**
 - **No subscriptions, no in-app purchases, no ads.**
 - **On-device transcription** with Apple’s SpeechAnalyzer framework.
-- Voice memos, transcripts, messages, photos, avatars and contact artwork stay in the app’s private sandbox; audio and images are protected with iOS Data Protection.
+- Voice memos, transcripts, messages, photos, avatars, backgrounds and contact artwork stay in the app’s private sandbox; audio and images are protected with iOS Data Protection.
+- Living backgrounds are painted locally with SwiftUI Canvas — no video files, no network, and no new permissions. Custom photo backgrounds use the same photos picker as attachments, so only the photo you choose is read.
 - Light and dark mode, Dynamic Type, VoiceOver, and native iOS 26 Liquid Glass.
 
 The App Store privacy label is **Data Not Collected**. Standard iOS device backups include app data only if you enable them in iOS; Delivered itself contains no networking code. The Settings sheet links to Support, Privacy Policy, and the Source Code on GitHub, which open in Safari only when you tap them.
@@ -113,12 +115,14 @@ Sources/Delivered/
   Theme.swift                 palette, bubble shape, tinted background
   Models/                     SwiftData models: Contact, Message
   Audio/                      AudioFiles, ThreadModel, RecordingJournal, RecordingRecovery
+  Backgrounds/                per-thread backgrounds: thread color recipes, living Canvas
+                              effects, photo files, picker and live preview
   Transcription/              on-device SpeechAnalyzer transcription
   Search/                     SearchIndex
   Data/                       Library, ContactPhoto, ImageFiles
-  Backup/                     zip export/restore and manifest format (v2)
+  Backup/                     zip export/restore and manifest format (v3)
   Views/                      list, thread, composer, bubbles, waveform, photo viewer,
-                              avatar editor, settings
+                              person editor, settings
 design/                       app icon source (SVG + 1024 PNG)
 docs/app-store/screenshots/   five 6.9-inch App Store screenshots (1320 x 2868)
 docs/app-store/preview/       App Store product page and gallery mockups

@@ -37,7 +37,7 @@ struct SettingsView: View {
                 } header: {
                     Text("Backup")
                 } footer: {
-                    Text("Export saves a zip with your voice memos, transcripts, messages, photos and people, plus a readable index. Restoring adds anything missing and never deletes what’s on this phone.")
+                    Text("Export saves a zip with your voice memos, transcripts, messages, photos, people and backgrounds, plus a readable index. Restoring adds anything missing and never deletes what’s on this phone.")
                 }
 
                 Section("About") {

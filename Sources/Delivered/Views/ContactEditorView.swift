@@ -35,6 +35,8 @@ struct ContactEditorView: View {
     @State private var photoItem: PhotosPickerItem?
     @State private var isLoadingPhoto = false
     @State private var photoError: String?
+    @State private var backgroundDraft: BackgroundDraft
+    @State private var showingBackgroundPicker = false
     @State private var isConfirmingDelete = false
     @State private var errorMessage: String?
 
@@ -47,6 +49,7 @@ struct ContactEditorView: View {
         _mode = State(initialValue: existingEmoji.isEmpty ? .photo : .emoji)
         _draftEmoji = State(initialValue: existingEmoji.isEmpty ? "🙂" : existingEmoji)
         _draftColorID = State(initialValue: AvatarPalette.option(for: contact?.avatarColorID).id)
+        _backgroundDraft = State(initialValue: BackgroundDraft.loaded(from: contact?.background))
     }
 
     var body: some View {
@@ -97,6 +100,8 @@ struct ContactEditorView: View {
                         emojiSection
                         colorSection
                     }
+
+                    backgroundSection
 
                     if let photoError {
                         Text(photoError)
@@ -162,6 +167,12 @@ struct ContactEditorView: View {
                     draftEmoji = "🙂"
                 }
             }
+            .sheet(isPresented: $showingBackgroundPicker) {
+                BackgroundPickerView(
+                    draft: $backgroundDraft,
+                    person: previewPerson
+                )
+            }
             .alert(
                 "Delete “\(contact?.name ?? "")”?",
                 isPresented: $isConfirmingDelete
@@ -187,6 +198,59 @@ struct ContactEditorView: View {
             return "Photo avatar"
         }
         return "Initials avatar"
+    }
+
+    private var previewPerson: BackgroundPreviewPerson {
+        BackgroundPreviewPerson(
+            name: trimmedName,
+            mode: mode,
+            photoData: photoData,
+            emoji: draftEmoji,
+            colorID: draftColorID
+        )
+    }
+
+    private var backgroundSection: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            sectionHeader("Background")
+
+            Button {
+                showingBackgroundPicker = true
+            } label: {
+                ThreadBackgroundPreview(
+                    background: backgroundDraft.background,
+                    stagedPhotoData: backgroundDraft.photoData,
+                    stagedPhotoID: backgroundDraft.photoID,
+                    person: previewPerson,
+                    showsChangePill: true
+                )
+                .frame(height: 200)
+                .clipShape(RoundedRectangle(cornerRadius: 26, style: .continuous))
+                .overlay {
+                    RoundedRectangle(cornerRadius: 26, style: .continuous)
+                        .strokeBorder(.white.opacity(0.22), lineWidth: 1)
+                }
+                .shadow(color: .black.opacity(0.14), radius: 10, y: 4)
+            }
+            .buttonStyle(.plain)
+            .padding(.horizontal, 16)
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel("Background")
+            .accessibilityValue(backgroundAccessibilityValue)
+            .accessibilityHint("Opens the background picker")
+        }
+    }
+
+    private var backgroundAccessibilityValue: String {
+        guard let background = backgroundDraft.background else { return "Default" }
+        switch background.kind {
+        case .color:
+            return "\(background.finish.title) color"
+        case .motion:
+            return "\(background.effect?.title ?? "Animated"), animated"
+        case .photo:
+            return "Photo"
+        }
     }
 
     private func sectionHeader(_ title: String) -> some View {
@@ -363,16 +427,27 @@ struct ContactEditorView: View {
             finalPhoto = nil
         }
 
+        let oldBackgroundFileName = contact?.background?.photoFileName
+        let resolved = resolveBackgroundForSaving()
+        let finalBackground = resolved.background
+
         if let contact {
             contact.name = trimmedName
             contact.photoData = finalPhoto
             contact.avatarEmoji = finalEmoji
             contact.avatarColorID = finalColorID
+            contact.background = finalBackground
             do {
                 try context.save()
             } catch {
+                if let written = resolved.writtenFileName {
+                    BackgroundFiles.remove(written)
+                }
                 errorMessage = "Couldn’t save: \(error.localizedDescription)"
                 return
+            }
+            if let oldBackgroundFileName, oldBackgroundFileName != finalBackground?.photoFileName {
+                BackgroundFiles.remove(oldBackgroundFileName)
             }
             dismiss()
         } else {
@@ -382,17 +457,61 @@ struct ContactEditorView: View {
                 avatarEmoji: finalEmoji,
                 avatarColorID: finalColorID
             )
+            created.background = finalBackground
             context.insert(created)
             do {
                 try context.save()
             } catch {
                 context.delete(created)
+                if let written = resolved.writtenFileName {
+                    BackgroundFiles.remove(written)
+                }
                 errorMessage = "Couldn’t save: \(error.localizedDescription)"
                 return
             }
             dismiss()
             onCreated?(created)
         }
+    }
+
+    /// Works out the background to store, writing a freshly picked photo into
+    /// the Backgrounds folder only now (so cancelling never leaves files behind).
+    private func resolveBackgroundForSaving() -> (background: ThreadBackground?, writtenFileName: String?) {
+        guard var background = backgroundDraft.background else { return (nil, nil) }
+        background.hue = ThreadBackground.wrapHue(background.hue)
+
+        guard background.kind == .photo else {
+            background.photoFileName = nil
+            return (background, nil)
+        }
+
+        let existingName = background.photoFileName
+        if !backgroundDraft.photoChanged, let existingName, BackgroundFiles.exists(existingName) {
+            background.photoFileName = existingName
+            return (background, nil)
+        }
+
+        if let data = backgroundDraft.photoData {
+            do {
+                try BackgroundFiles.prepareDirectory()
+                let fileName = BackgroundFiles.newFileName()
+                let url = BackgroundFiles.url(for: fileName)
+                try data.write(to: url, options: .atomic)
+                BackgroundFiles.protect(url)
+                background.photoFileName = fileName
+                return (background, fileName)
+            } catch {
+                // Fall through to the existing photo if there is one.
+            }
+        }
+
+        if let existingName, BackgroundFiles.exists(existingName) {
+            background.photoFileName = existingName
+            return (background, nil)
+        }
+
+        // A photo background with no readable image is simply the default.
+        return (nil, nil)
     }
 
     private func deleteContact() {

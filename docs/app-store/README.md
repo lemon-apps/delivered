@@ -18,6 +18,7 @@ steps".
 | App Store screenshots, 6.9-inch iPhone, 1320×2868 | [`screenshots/`](screenshots/) |
 | Mockups of the App Store page and full gallery | [`preview/`](preview/) |
 | Privacy manifest (`PrivacyInfo.xcprivacy`) | `Sources/Delivered/PrivacyInfo.xcprivacy` |
+| Per-thread backgrounds: custom colors, living Canvas effects, photo backgrounds (v3 export) | `Sources/Delivered/Backgrounds/` |
 | Bundle ID | `io.github.lemon-apps.delivered` |
 | Code repo (public) | https://github.com/lemon-apps/delivered |
 
@@ -139,5 +140,11 @@ From [`listing.md`](listing.md):
   still readable (an unfinalized m4a may be discarded).
 - **Source** is public at https://github.com/lemon-apps/delivered and is linked from Settings →
   Source Code; the site/support page links to it as well.
+- **Backgrounds** (Edit Person → Background) were verified in the simulator: all ten Quick Looks,
+  the hue/finish/depth/vibrance controls, Match Avatar, all eight Motion effects (light and dark,
+  including seasonal ordering in December), photo background with Dim/Blur, photo replacement and
+  cleanup on remove, cancel/delete cleanup, Reduce Motion still frames, and a v3 export/restore
+  round-trip including the `backgrounds/` photo. Verify frame-rate feel and battery on a physical
+  iPhone in TestFlight. Export format is now **v3** (v1/v2 still restore).
 - **"A year ago today"** and **in-app lock** are intentionally not in v1 (use iOS's long-press →
   Require Face ID).

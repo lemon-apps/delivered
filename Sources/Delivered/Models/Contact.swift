@@ -15,6 +15,9 @@ final class Contact {
     var avatarEmoji: String?
     /// Which `AvatarPalette` colour sits behind `avatarEmoji`.
     var avatarColorID: String?
+    /// JSON-encoded `ThreadBackground` for this conversation, or nil for the
+    /// standard backdrop. Optional with a default to stay CloudKit-friendly.
+    var backgroundData: Data? = nil
     var isPinned: Bool = false
     var createdAt: Date = Date()
 
@@ -41,6 +44,21 @@ final class Contact {
 }
 
 extension Contact {
+    /// The decoded per-thread background, or nil for the standard backdrop.
+    var background: ThreadBackground? {
+        get {
+            guard let backgroundData else { return nil }
+            return try? JSONDecoder().decode(ThreadBackground.self, from: backgroundData)
+        }
+        set {
+            if let newValue, let data = try? JSONEncoder().encode(newValue) {
+                backgroundData = data
+            } else {
+                backgroundData = nil
+            }
+        }
+    }
+
     private static let minorWords: Set<String> = [
         "a", "an", "and", "at", "for", "in", "of", "on", "the", "to", "with",
     ]

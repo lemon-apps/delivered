@@ -19,6 +19,10 @@ struct BackupContact: Codable {
     /// An emoji avatar and its background colour id (Contacts-style avatar).
     var emoji: String?
     var emojiColor: String?
+    /// Per-thread background (v3+). Older exports decode this as nil.
+    var background: ThreadBackground?
+    /// e.g. "backgrounds/<id>.jpg" for a custom photo background.
+    var backgroundPhoto: String?
     var messages: [BackupMessage]
 }
 
@@ -77,6 +81,14 @@ enum MarkdownIndex {
             if let emoji = contact.emoji, !emoji.isEmpty {
                 let color = contact.emojiColor.map { " on \($0)" } ?? ""
                 lines.append("Emoji avatar: \(emoji)\(color)")
+                lines.append("")
+            }
+            if let background = contact.background {
+                var line = "Background: \(background.summary)"
+                if let photo = contact.backgroundPhoto {
+                    line += " · `\(photo)`"
+                }
+                lines.append(line)
                 lines.append("")
             }
             if contact.messages.isEmpty {
