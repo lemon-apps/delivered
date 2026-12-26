@@ -15,9 +15,12 @@ final class Contact {
     var avatarEmoji: String?
     /// Which `AvatarPalette` colour sits behind `avatarEmoji`.
     var avatarColorID: String?
-    /// JSON-encoded `ThreadBackground` for this conversation, or nil for the
-    /// standard backdrop. Optional with a default to stay CloudKit-friendly.
+    /// Legacy data from the earlier per-thread background feature. Ignored now
+    /// and kept only so existing stores migrate without losing the column.
     var backgroundData: Data? = nil
+    /// The conversation's chosen theme id (`AppTheme`), or nil for Glass, the
+    /// default iOS glass look. Optional with a default to stay CloudKit-friendly.
+    var themeID: String? = nil
     var isPinned: Bool = false
     var createdAt: Date = Date()
 
@@ -29,6 +32,7 @@ final class Contact {
         photoData: Data? = nil,
         avatarEmoji: String? = nil,
         avatarColorID: String? = nil,
+        themeID: String? = nil,
         isPinned: Bool = false,
         createdAt: Date = Date()
     ) {
@@ -37,6 +41,7 @@ final class Contact {
         self.photoData = photoData
         self.avatarEmoji = avatarEmoji
         self.avatarColorID = avatarColorID
+        self.themeID = AppTheme.storedID(for: themeID)
         self.isPinned = isPinned
         self.createdAt = createdAt
         self.messages = []
@@ -44,19 +49,9 @@ final class Contact {
 }
 
 extension Contact {
-    /// The decoded per-thread background, or nil for the standard backdrop.
-    var background: ThreadBackground? {
-        get {
-            guard let backgroundData else { return nil }
-            return try? JSONDecoder().decode(ThreadBackground.self, from: backgroundData)
-        }
-        set {
-            if let newValue, let data = try? JSONEncoder().encode(newValue) {
-                backgroundData = data
-            } else {
-                backgroundData = nil
-            }
-        }
+    /// The conversation's theme, defaulting to Glass.
+    var theme: AppTheme {
+        AppTheme.theme(id: themeID)
     }
 
     private static let minorWords: Set<String> = [
@@ -99,7 +94,12 @@ extension Message {
 
     /// What a message reads as in a list or search result.
     var previewText: String {
-        if let text, !text.isEmpty { return text }
+        if let text, !text.isEmpty {
+            if let todo = TodoList(text) {
+                return "To-do · " + todo.items.map(\.text).joined(separator: " · ")
+            }
+            return text
+        }
         if let transcript = transcript?.trimmingCharacters(in: .whitespacesAndNewlines),
            !transcript.isEmpty {
             return transcript

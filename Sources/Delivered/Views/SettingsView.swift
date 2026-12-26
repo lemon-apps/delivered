@@ -6,64 +6,19 @@ import UniformTypeIdentifiers
 struct SettingsView: View {
     @Environment(\.modelContext) private var context
     @Environment(\.dismiss) private var dismiss
-    @Environment(ThemeStore.self) private var themeStore
 
     @State private var isExporting = false
     @State private var exportFile: ExportedFile?
     @State private var isImporting = false
     @State private var notice: Notice?
-    @State private var showingThemes = false
     @AppStorage(LinkPreviewSettings.enabledKey) private var linkPreviewsEnabled = LinkPreviewSettings.defaultEnabled
 
     var body: some View {
         NavigationStack {
             Form {
                 Section {
-                    Button {
-                        showingThemes = true
-                    } label: {
-                        HStack(spacing: 12) {
-                            ZStack {
-                                Circle()
-                                    .fill(themeStore.activeTheme.bubbleChoice.gradient)
-                                Text("Aa")
-                                    .font(themeStore.activeTheme.fontChoice.font(.caption2, weight: .semibold))
-                                    .foregroundStyle(.white)
-                            }
-                            .frame(width: 30, height: 30)
-
-                            VStack(alignment: .leading, spacing: 1) {
-                                Text("Theme")
-                                    .themeFont(.body)
-                                    .foregroundStyle(.primary)
-                                Text(themeStore.activeTheme.name)
-                                    .themeFont(.footnote)
-                                    .foregroundStyle(.secondary)
-                            }
-
-                            Spacer(minLength: 0)
-
-                            Image(systemName: "chevron.right")
-                                .font(.caption.weight(.semibold))
-                                .foregroundStyle(.tertiary)
-                        }
-                        .frame(minHeight: 40)
-                        .contentShape(Rectangle())
-                    }
-                    .buttonStyle(.plain)
-                    .accessibilityElement(children: .ignore)
-                    .accessibilityLabel("Theme")
-                    .accessibilityValue(themeStore.activeTheme.name)
-                    .accessibilityHint("Opens themes")
-                } header: {
-                    Text("Appearance")
-                } footer: {
-                    Text("Changes the font, bubble color and background across Delivered. Themes stay on this iPhone.")
-                }
-
-                Section {
                     Toggle("Link Previews", isOn: $linkPreviewsEnabled)
-                        .tint(themeStore.activeTheme.bubbleChoice.base)
+                        .tint(Palette.bubble)
                 } header: {
                     Text("Links")
                 } footer: {
@@ -92,7 +47,7 @@ struct SettingsView: View {
                 } header: {
                     Text("Backup")
                 } footer: {
-                    Text("Export saves a zip with your voice memos, transcripts, messages, photos, people, themes, link previews and backgrounds, plus a readable index. Restoring adds anything missing and never deletes what’s on this phone.")
+                    Text("Export saves a zip with your voice memos, transcripts, messages, photos, people, conversation themes, link previews and checklists, plus a readable index. Restoring adds anything missing and never deletes what’s on this phone.")
                 }
 
                 Section("About") {
@@ -128,12 +83,12 @@ struct SettingsView: View {
                 } header: {
                     Text("Help & Privacy")
                 } footer: {
-                    Text("Opens in Safari. The app itself has no network access.")
+                    Text("Opens in Safari. Link Previews are the only feature that contacts the web.")
                 }
             }
             .scrollContentBackground(.hidden)
             .background {
-                ThemeBackdropView()
+                DeliveredBackground()
                     .ignoresSafeArea()
             }
             .navigationTitle("Settings")
@@ -144,10 +99,6 @@ struct SettingsView: View {
                         .foregroundStyle(.primary)
                         .tint(.primary)
                 }
-            }
-            .sheet(isPresented: $showingThemes) {
-                ThemesView()
-                    .environment(themeStore)
             }
             .sheet(item: $exportFile) { file in
                 ShareSheet(url: file.url)

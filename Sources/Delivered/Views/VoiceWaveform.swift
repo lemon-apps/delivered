@@ -8,6 +8,7 @@ struct PlaybackWaveform: View {
     let duration: TimeInterval
     let onScrub: (Double) -> Void
 
+    @Environment(\.appTheme) private var theme
     @State private var dragProgress: Double?
     private let barCount = 28
 
@@ -28,7 +29,7 @@ struct PlaybackWaveform: View {
                 ForEach(Array(bars.enumerated()), id: \.offset) { index, height in
                     Capsule(style: .continuous)
                         .fill(
-                            Palette.onBubble.opacity(
+                            theme.bubbleForegroundColor.opacity(
                                 Double(index) < displayedProgress * Double(barCount) ? 1.0 : 0.38
                             )
                         )
@@ -94,7 +95,7 @@ struct RecordingWaveform: View {
                 let level = sampleIndex < levels.count ? levels[sampleIndex] : 0
                 let height = max(0.14, min(1, level))
                 Capsule(style: .continuous)
-                    .fill(theme.bubbleChoice.base.opacity(level > 0 ? 0.95 : 0.35))
+                    .fill(theme.accentColor.opacity(level > 0 ? 0.95 : 0.35))
                     .frame(width: 2.2, height: max(3, 22 * CGFloat(height)))
             }
         }

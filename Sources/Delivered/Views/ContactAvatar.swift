@@ -14,8 +14,6 @@ struct AvatarCircle: View {
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.appTheme) private var theme
 
-    private var bubble: BubbleColorChoice { theme.bubbleChoice }
-
     var body: some View {
         Group {
             if let emoji, !emoji.isEmpty {
@@ -36,8 +34,8 @@ struct AvatarCircle: View {
                     .fill(
                         LinearGradient(
                             colors: [
-                                bubble.base.opacity(colorScheme == .dark ? 0.34 : 0.20),
-                                bubble.light.opacity(colorScheme == .dark ? 0.18 : 0.14),
+                                theme.accentColor.opacity(colorScheme == .dark ? 0.34 : 0.20),
+                                theme.accentLightColor.opacity(colorScheme == .dark ? 0.18 : 0.14),
                             ],
                             startPoint: .topLeading,
                             endPoint: .bottomTrailing
@@ -47,7 +45,7 @@ struct AvatarCircle: View {
                         Text(Contact.initials(for: name))
                             .font(.system(size: size * 0.38, weight: .semibold))
                             .foregroundStyle(
-                                colorScheme == .dark ? bubble.light : bubble.deep
+                                colorScheme == .dark ? theme.accentLightColor : theme.accentDeepColor
                             )
                     }
             }

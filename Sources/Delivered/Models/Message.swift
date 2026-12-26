@@ -26,6 +26,9 @@ final class Message {
 
     /// JSON-encoded `LinkPreview` for the first link in a typed message.
     var linkPreviewData: Data? = nil
+    /// For a todo-list message: JSON array of the zero-based item indexes the
+    /// person has tapped as done. Strikethrough state survives relaunch.
+    var todoCheckedData: Data? = nil
 
     /// File name inside Documents/Images for a photo or GIF; nil otherwise.
     var imageFileName: String?
@@ -58,5 +61,43 @@ final class Message {
         self.imageWidth = imageWidth
         self.imageHeight = imageHeight
         self.contact = contact
+    }
+}
+
+extension Message {
+    /// Zero-based todo item indexes currently struck through.
+    var todoCheckedIndices: Set<Int> {
+        get {
+            guard let todoCheckedData,
+                  let indexes = try? JSONDecoder().decode([Int].self, from: todoCheckedData) else {
+                return []
+            }
+            return Set(indexes)
+        }
+        set {
+            let cleaned = newValue.filter { $0 >= 0 }.sorted()
+            if cleaned.isEmpty {
+                todoCheckedData = nil
+            } else {
+                todoCheckedData = try? JSONEncoder().encode(cleaned)
+            }
+        }
+    }
+
+    /// Toggles one todo item's strikethrough.
+    func toggleTodo(at index: Int) {
+        var checked = todoCheckedIndices
+        if checked.contains(index) {
+            checked.remove(index)
+        } else {
+            checked.insert(index)
+        }
+        todoCheckedIndices = checked
+    }
+
+    /// The parsed checklist for a todo-list message, or nil for anything else.
+    var todoList: TodoList? {
+        guard let text else { return nil }
+        return TodoList(text)
     }
 }

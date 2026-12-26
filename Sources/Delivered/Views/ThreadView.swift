@@ -13,7 +13,7 @@ struct ThreadView: View {
 
     @Environment(\.modelContext) private var context
     @Environment(\.scenePhase) private var scenePhase
-    @Environment(\.appTheme) private var theme
+    @Environment(\.colorScheme) private var systemColorScheme
     @AppStorage(LinkPreviewSettings.enabledKey) private var linkPreviewsEnabled = LinkPreviewSettings.defaultEnabled
     @StateObject private var model = ThreadModel()
     @Query private var messages: [Message]
@@ -36,6 +36,10 @@ struct ThreadView: View {
     @State private var toastMessage: String?
     @State private var copyFeedbackTrigger = 0
 
+    /// Each conversation wears its own theme; Glass (the iOS 26 look) when
+    /// none has been chosen.
+    private var theme: AppTheme { contact.theme }
+
     init(contact: Contact, focusMessageID: UUID? = nil) {
         self.contact = contact
         self.focusMessageID = focusMessageID
@@ -49,7 +53,7 @@ struct ThreadView: View {
     var body: some View {
         messageList
             .background {
-                ThemeBackdropView()
+                ConversationBackdropView(theme: theme, scrimBoost: 0.04)
                     .ignoresSafeArea()
             }
             .navigationTitle("")
@@ -93,6 +97,7 @@ struct ThreadView: View {
                 if let toastMessage {
                     Label(toastMessage, systemImage: "checkmark.circle.fill")
                         .themeFont(.subheadline, weight: .semibold)
+                        .foregroundStyle(theme.textColor)
                         .padding(.horizontal, 16)
                         .padding(.vertical, 10)
                         .glassEffect(.regular, in: .capsule)
@@ -109,7 +114,7 @@ struct ThreadView: View {
                 Text(model.alertMessage ?? "")
             }
             .sheet(isPresented: $showingContactEditor) {
-                ContactEditorView(contact: contact)
+                ContactEditorView(contact: contact, systemColorScheme: systemColorScheme)
             }
             .photosPicker(
                 isPresented: $showPhotoPicker,
@@ -164,6 +169,10 @@ struct ThreadView: View {
                 model.interruptRecordingIfNeeded()
                 model.stopPlayback()
             }
+            .environment(\.appTheme, theme)
+            .environment(\.font, theme.fontChoice.font(.body))
+            .environment(\.colorScheme, theme.preferredColorScheme ?? systemColorScheme)
+            .tint(theme.isGlass ? Palette.bubble : theme.textColor)
     }
 
     private var showingAlert: Binding<Bool> {
@@ -186,9 +195,9 @@ struct ThreadView: View {
                         .lineLimit(1)
                     Image(systemName: "chevron.right")
                         .font(.system(size: 9, weight: .bold))
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(theme.mutedTextColor)
                 }
-                .foregroundStyle(.primary)
+                .foregroundStyle(theme.textColor)
                 .padding(.horizontal, 10)
                 .padding(.vertical, 3)
                 .glassEffect(.regular, in: .capsule)
@@ -243,7 +252,7 @@ struct ThreadView: View {
                                     .overlay {
                                         if !isSelecting, message.id == focusMessageID {
                                             RoundedRectangle(cornerRadius: 22, style: .continuous)
-                                                .stroke(theme.bubbleChoice.base.opacity(0.6), lineWidth: 2)
+                                                .stroke(theme.accentColor.opacity(0.6), lineWidth: 2)
                                         }
                                     }
                             }
@@ -341,6 +350,21 @@ struct ThreadView: View {
                     pendingDelete = message
                 }
             )
+        } else if let text = message.text, !text.isEmpty, let todo = TodoList(text) {
+            TodoBubble(
+                message: message,
+                todo: todo,
+                linkPreview: message.linkPreview,
+                onCopy: {
+                    copyTextContent(of: message, confirmation: "Copied message")
+                },
+                onSelect: {
+                    enterSelection(selecting: message.id)
+                },
+                onDelete: {
+                    pendingDelete = message
+                }
+            )
         } else if let text = message.text, !text.isEmpty {
             TextBubble(
                 message: message,
@@ -393,7 +417,7 @@ struct ThreadView: View {
                 onDelete: {
                     pendingDelete = message
                 },
-                floatsOverBackground: theme.background != nil
+                floatsOverBackground: !theme.isGlass
             )
         }
     }
@@ -428,7 +452,7 @@ struct ThreadView: View {
 
     @ViewBuilder
     private var emptyState: some View {
-        if theme.background == nil {
+        if theme.isGlass {
             emptyStateContent
                 .padding(.horizontal, 32)
                 .padding(.top, 160)
@@ -446,10 +470,10 @@ struct ThreadView: View {
         VStack(spacing: 8) {
             Text("Say it out loud.")
                 .themeFont(.title3, weight: .medium)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(theme.isGlass ? Color.secondary : theme.textColor)
             Text("Record a voice memo, type a message, or add a photo.")
                 .themeFont(.subheadline)
-                .foregroundStyle(.tertiary)
+                .foregroundStyle(theme.isGlass ? Color.secondary.opacity(0.72) : theme.mutedTextColor)
                 .multilineTextAlignment(.center)
         }
         .frame(maxWidth: .infinity)
@@ -457,13 +481,14 @@ struct ThreadView: View {
 
     @ViewBuilder
     private var selectionTitleView: some View {
-        if theme.background == nil {
+        if theme.isGlass {
             Text(selectionTitle)
                 .themeFont(.headline)
                 .lineLimit(1)
         } else {
             Text(selectionTitle)
                 .themeFont(.subheadline, weight: .semibold)
+                .foregroundStyle(theme.textColor)
                 .lineLimit(1)
                 .padding(.horizontal, 12)
                 .padding(.vertical, 6)
@@ -475,14 +500,14 @@ struct ThreadView: View {
     private func daySeparatorView(for date: Date, topPadding: CGFloat) -> some View {
         let text = daySeparatorText(for: date)
         Group {
-            if theme.background == nil {
+            if theme.isGlass {
                 Text(text)
                     .themeFont(.caption, weight: .semibold)
                     .foregroundStyle(.secondary)
             } else {
                 Text(text)
                     .themeFont(.caption, weight: .semibold)
-                    .foregroundStyle(.primary)
+                    .foregroundStyle(theme.textColor)
                     .padding(.horizontal, 11)
                     .padding(.vertical, 5)
                     .glassEffect(.regular, in: .capsule)
@@ -622,7 +647,7 @@ struct ThreadView: View {
         } label: {
             Image(systemName: "plus")
                 .font(.system(size: 18, weight: .semibold))
-                .foregroundStyle(.primary)
+                .foregroundStyle(theme.textColor)
                 .frame(width: 42, height: 42)
                 .contentShape(Circle())
         }
@@ -633,14 +658,18 @@ struct ThreadView: View {
 
     private var messageField: some View {
         HStack(alignment: .bottom, spacing: 0) {
-            TextField("Message", text: $draft, axis: .vertical)
+            TextField(
+                "Message",
+                text: $draft,
+                prompt: Text("Message").foregroundStyle(theme.isGlass ? Color.secondary : theme.mutedTextColor),
+                axis: .vertical
+            )
                 .lineLimit(1...5)
                 .textFieldStyle(.plain)
+                .foregroundStyle(theme.textColor)
+                .tint(theme.isGlass ? Palette.bubble : theme.textColor)
                 .focused($composerFocused)
-                .submitLabel(.send)
-                .onSubmit {
-                    if canSend { send() }
-                }
+                .submitLabel(.return)
                 .padding(.leading, 16)
                 .padding(.trailing, 4)
                 .padding(.vertical, 10)
@@ -666,13 +695,13 @@ struct ThreadView: View {
             } label: {
                 Image(systemName: "arrow.up")
                     .font(.system(size: 16, weight: .bold))
-                    .foregroundStyle(.white)
+                    .foregroundStyle(theme.bubbleForegroundColor)
                     .frame(width: 34, height: 34)
-                    .background(theme.bubbleChoice.gradient, in: Circle())
+                    .background(theme.bubbleGradient, in: Circle())
                     .overlay {
                         Circle().strokeBorder(.white.opacity(0.26), lineWidth: 0.6)
                     }
-                    .shadow(color: theme.bubbleChoice.deep.opacity(0.28), radius: 4, y: 1)
+                    .shadow(color: theme.accentDeepColor.opacity(0.28), radius: 4, y: 1)
                     .frame(width: 42, height: 42)
                     .contentShape(Circle())
             }
@@ -684,7 +713,7 @@ struct ThreadView: View {
                 RecordingHaptics.shared.impact(intensity: 0.7)
                 Task { await model.toggleRecording(for: contact, in: context) }
             } label: {
-                VoiceMemoGlyph(color: Color(.secondaryLabel))
+                VoiceMemoGlyph(color: theme.isGlass ? Color(.secondaryLabel) : theme.textColor.opacity(0.9))
                     .frame(width: 42, height: 42)
                     .contentShape(Circle())
             }
@@ -702,9 +731,9 @@ struct ThreadView: View {
             } label: {
                 Image(systemName: "xmark")
                     .font(.system(size: 12, weight: .semibold))
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(theme.mutedTextColor)
                     .frame(width: 32, height: 32)
-                    .background(Color.primary.opacity(0.07), in: Circle())
+                    .background(theme.textColor.opacity(0.08), in: Circle())
                     .frame(width: 42, height: 42)
                     .contentShape(Circle())
             }
@@ -717,10 +746,11 @@ struct ThreadView: View {
                 .frame(width: 8, height: 8)
             Text("Recording")
                 .themeFont(.subheadline, weight: .semibold)
+                .foregroundStyle(theme.textColor)
             RecordingWaveform(levels: model.recordingLevels)
             Text(durationText(model.recordingElapsed))
                 .themeFont(.subheadline).monospacedDigit()
-                .foregroundStyle(.secondary)
+                .foregroundStyle(theme.mutedTextColor)
             Spacer(minLength: 0)
             Button {
                 RecordingHaptics.shared.impact(intensity: 0.7)
@@ -768,15 +798,15 @@ struct ThreadView: View {
     private func selectionBadge(isSelected: Bool) -> some View {
         ZStack {
             Circle()
-                .fill(isSelected ? theme.bubbleChoice.base : Color.clear)
+                .fill(isSelected ? theme.accentColor : Color.clear)
             if !isSelected {
                 Circle()
-                    .strokeBorder(Color.secondary.opacity(0.55), lineWidth: 1.5)
+                    .strokeBorder(theme.mutedTextColor.opacity(0.6), lineWidth: 1.5)
             }
             if isSelected {
                 Image(systemName: "checkmark")
                     .font(.system(size: 12, weight: .bold))
-                    .foregroundStyle(.white)
+                    .foregroundStyle(theme.bubbleForegroundColor)
             }
         }
         .frame(width: 24, height: 24)
@@ -917,6 +947,7 @@ struct ThreadView: View {
                 } label: {
                     Text(allSelected ? "Deselect All" : "Select All")
                         .themeFont(.subheadline, weight: .semibold)
+                        .foregroundStyle(theme.textColor)
                         .padding(.horizontal, 14)
                         .frame(height: 42)
                         .contentShape(Capsule())
@@ -935,13 +966,13 @@ struct ThreadView: View {
                         systemImage: "doc.on.doc"
                     )
                     .themeFont(.subheadline, weight: .semibold)
-                    .foregroundStyle(.white)
+                    .foregroundStyle(theme.bubbleForegroundColor)
                     .padding(.horizontal, 14)
                     .frame(height: 42)
                     .contentShape(Capsule())
                 }
                 .buttonStyle(.plain)
-                .glassEffect(.regular.tint(theme.bubbleChoice.base).interactive(), in: .capsule)
+                .glassEffect(.regular.tint(theme.accentColor).interactive(), in: .capsule)
                 .disabled(selectedMessageIDs.isEmpty)
                 .opacity(selectedMessageIDs.isEmpty ? 0.45 : 1)
                 .accessibilityLabel("Copy selected messages in order")
@@ -1258,6 +1289,7 @@ struct VoiceBubble: View {
     let onDelete: () -> Void
     var floatsOverBackground: Bool = false
 
+    @Environment(\.appTheme) private var theme
     @State private var isExpanded = true
 
     init(
@@ -1357,7 +1389,7 @@ struct VoiceBubble: View {
             }
             .padding(.horizontal, 10)
             .padding(.vertical, 8)
-            .foregroundStyle(Palette.onBubble)
+            .foregroundStyle(theme.bubbleForegroundColor)
             .background(BubbleBackground())
             .contextMenu {
                 Button(action: onCopy) {
@@ -1387,7 +1419,7 @@ struct VoiceBubble: View {
 
                 if floatsOverBackground {
                     interrupted
-                        .foregroundStyle(.primary)
+                        .foregroundStyle(theme.textColor)
                         .padding(.horizontal, 9)
                         .padding(.vertical, 5)
                         .glassEffect(.regular, in: .capsule)
@@ -1410,15 +1442,15 @@ struct VoiceBubble: View {
         Group {
             if let transcript {
                 Text(transcript)
-                    .foregroundStyle(.primary)
+                    .foregroundStyle(theme.textColor)
             } else if isTranscribing {
                 TranscribingIndicator()
             } else if noAudioDetected {
                 Text("No audio detected")
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(theme.mutedTextColor)
             } else {
                 Text("No transcript yet.")
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(theme.mutedTextColor)
             }
         }
         .themeFont(.subheadline)
@@ -1458,17 +1490,19 @@ struct TextBubble: View {
     let onSelect: () -> Void
     let onDelete: () -> Void
 
+    @Environment(\.appTheme) private var theme
+
     var body: some View {
         VStack(alignment: .trailing, spacing: 6) {
             VStack(alignment: .trailing, spacing: 2) {
-                Text(LinkText.attributed(text, linkColor: Palette.onBubble))
+                Text(LinkText.attributed(text, linkColor: theme.bubbleForegroundColor))
                     .themeFont(.body)
-                    .foregroundStyle(Palette.onBubble)
+                    .foregroundStyle(theme.bubbleForegroundColor)
                     .multilineTextAlignment(.leading)
                     .fixedSize(horizontal: false, vertical: true)
                 Text(message.createdAt, style: .time)
                     .themeFont(.caption2)
-                    .foregroundStyle(Palette.onBubble.opacity(0.78))
+                    .foregroundStyle(theme.bubbleForegroundColor.opacity(0.78))
             }
             .padding(.horizontal, 14)
             .padding(.vertical, 9)

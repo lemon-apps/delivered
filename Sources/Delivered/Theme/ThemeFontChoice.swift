@@ -2,41 +2,40 @@ import CoreText
 import SwiftUI
 import UIKit
 
-/// The typefaces a theme can choose. Four use iOS's system designs; four are
-/// OFL fonts bundled inside the app (no downloads, no network). Each bundled
-/// family ships Regular / Medium / SemiBold / Bold so Dynamic Type and every
-/// SwiftUI weight resolve to a real face.
-enum ThemeFontChoice: String, CaseIterable, Codable, Identifiable, Hashable {
+/// The typefaces the Ditto-inspired conversation themes use. All are OFL
+/// fonts bundled inside the app (no downloads, no network), registered at
+/// runtime with CoreText and scaled with Dynamic Type. Glass uses the system
+/// font.
+enum ThemeFontChoice: String, CaseIterable, Codable, Identifiable, Hashable, Sendable {
     case system
-    case rounded
-    case serif
-    case mono
-    case lora
-    case playfair
+    case inter
+    case comfortaa
+    case cherryBombOne
+    case silkscreen
+    case nunito
+    case courierPrime
     case dmSans
-    case caveat
+    case merriweather
+    case lora
 
     var id: String { rawValue }
 
     var title: String {
         switch self {
         case .system: return "System"
-        case .rounded: return "Rounded"
-        case .serif: return "Serif"
-        case .mono: return "Mono"
-        case .lora: return "Lora"
-        case .playfair: return "Playfair"
+        case .inter: return "Inter"
+        case .comfortaa: return "Comfortaa"
+        case .cherryBombOne: return "Cherry Bomb One"
+        case .silkscreen: return "Silkscreen"
+        case .nunito: return "Nunito"
+        case .courierPrime: return "Courier Prime"
         case .dmSans: return "DM Sans"
-        case .caveat: return "Caveat"
+        case .merriweather: return "Merriweather"
+        case .lora: return "Lora"
         }
     }
 
-    var isBundled: Bool {
-        switch self {
-        case .lora, .playfair, .dmSans, .caveat: return true
-        default: return false
-        }
-    }
+    var isBundled: Bool { self != .system }
 
     /// Resolves a SwiftUI text style + weight in this typeface. Bundled
     /// fonts scale with Dynamic Type via `relativeTo:`.
@@ -44,13 +43,7 @@ enum ThemeFontChoice: String, CaseIterable, Codable, Identifiable, Hashable {
         switch self {
         case .system:
             return Font.system(style, design: .default).weight(weight)
-        case .rounded:
-            return Font.system(style, design: .rounded).weight(weight)
-        case .serif:
-            return Font.system(style, design: .serif).weight(weight)
-        case .mono:
-            return Font.system(style, design: .monospaced).weight(weight)
-        case .lora, .playfair, .dmSans, .caveat:
+        default:
             ThemeFontRegistry.registerIfNeeded()
             return Font.custom(
                 postScriptName(for: weight),
@@ -61,22 +54,48 @@ enum ThemeFontChoice: String, CaseIterable, Codable, Identifiable, Hashable {
     }
 
     private func postScriptName(for weight: Font.Weight) -> String {
-        let suffix: String
-        if weight == .bold || weight == .heavy || weight == .black {
-            suffix = "Bold"
-        } else if weight == .semibold {
-            suffix = "SemiBold"
-        } else if weight == .medium {
-            suffix = "Medium"
-        } else {
-            suffix = "Regular"
-        }
+        let heavy = weight == .bold || weight == .heavy || weight == .black
+        let medium = weight == .medium
+        let semibold = weight == .semibold
         switch self {
-        case .lora: return "Lora-\(suffix)"
-        case .playfair: return "PlayfairDisplay-\(suffix)"
-        case .dmSans: return "DMSans9pt-\(suffix)"
-        case .caveat: return "Caveat-\(suffix)"
-        default: return "Lora-\(suffix)"
+        case .system:
+            return ""
+        case .inter:
+            if heavy { return "Inter-Bold" }
+            if semibold { return "Inter-SemiBold" }
+            if medium { return "Inter-Medium" }
+            return "Inter-Regular"
+        case .comfortaa:
+            if heavy { return "Comfortaa-Bold" }
+            if semibold { return "Comfortaa-SemiBold" }
+            if medium { return "Comfortaa-Medium" }
+            return "Comfortaa-Regular"
+        case .cherryBombOne:
+            return "CherryBombOne-Regular"
+        case .silkscreen:
+            return (heavy || semibold || medium) ? "Silkscreen-Bold" : "Silkscreen-Regular"
+        case .nunito:
+            if heavy { return "Nunito-Bold" }
+            if semibold { return "Nunito-SemiBold" }
+            if medium { return "Nunito-Medium" }
+            return "Nunito-Regular"
+        case .courierPrime:
+            return (heavy || semibold || medium) ? "CourierPrime-Bold" : "CourierPrime-Regular"
+        case .dmSans:
+            if heavy { return "DMSans9pt-Bold" }
+            if semibold { return "DMSans9pt-SemiBold" }
+            if medium { return "DMSans9pt-Medium" }
+            return "DMSans9pt-Regular"
+        case .merriweather:
+            if heavy { return "Merriweather-Bold" }
+            if semibold { return "Merriweather-SemiBold" }
+            if medium { return "Merriweather-Medium" }
+            return "Merriweather-Regular"
+        case .lora:
+            if heavy { return "Lora-Bold" }
+            if semibold { return "Lora-SemiBold" }
+            if medium { return "Lora-Medium" }
+            return "Lora-Regular"
         }
     }
 
@@ -116,10 +135,15 @@ enum ThemeFontRegistry {
     private static let state = State()
 
     private static let files = [
-        "Lora-Regular", "Lora-Medium", "Lora-SemiBold", "Lora-Bold",
-        "PlayfairDisplay-Regular", "PlayfairDisplay-Medium", "PlayfairDisplay-SemiBold", "PlayfairDisplay-Bold",
+        "Inter-Regular", "Inter-Medium", "Inter-SemiBold", "Inter-Bold",
+        "Comfortaa-Regular", "Comfortaa-Medium", "Comfortaa-SemiBold", "Comfortaa-Bold",
+        "CherryBombOne-Regular",
+        "Silkscreen-Regular", "Silkscreen-Bold",
+        "Nunito-Regular", "Nunito-Medium", "Nunito-SemiBold", "Nunito-Bold",
+        "CourierPrime-Regular", "CourierPrime-Bold",
         "DMSans-Regular", "DMSans-Medium", "DMSans-SemiBold", "DMSans-Bold",
-        "Caveat-Regular", "Caveat-Medium", "Caveat-SemiBold", "Caveat-Bold",
+        "Merriweather-Regular", "Merriweather-Medium", "Merriweather-SemiBold", "Merriweather-Bold",
+        "Lora-Regular", "Lora-Medium", "Lora-SemiBold", "Lora-Bold",
     ]
 
     static func registerIfNeeded() {
@@ -134,8 +158,8 @@ enum ThemeFontRegistry {
     }
 }
 
-/// Resolved font for the active theme. Every readable label in the app uses
-/// this modifier so a theme's typeface follows through everywhere.
+/// Resolved font for the current conversation theme. Readable labels use this
+/// modifier so a theme's typeface follows through the conversation.
 private struct ThemeFontModifier: ViewModifier {
     @Environment(\.appTheme) private var theme
 

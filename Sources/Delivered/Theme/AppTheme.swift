@@ -1,160 +1,380 @@
-import Foundation
 import SwiftUI
+import UIKit
 
-/// A named look for Delivered: a typeface, a sent-bubble colour and a
-/// background (the standard backdrop, a live look, a custom colour or a
-/// photo). Themes apply across the whole app and live only on this iPhone.
-struct AppTheme: Codable, Equatable, Hashable, Identifiable {
-    var id: String
-    var name: String
-    var fontID: String
-    var bubbleID: String
-    var background: ThreadBackground?
+/// An HSL colour, the way Ditto's themes define their three core colours.
+/// Keeping the HSL source lets us derive readable secondary text and tints
+/// the same way Ditto does.
+struct HSLColor: Hashable, Sendable {
+    var h: Double
+    var s: Double
+    var l: Double
 
-    init(
-        id: String = UUID().uuidString,
-        name: String,
-        fontID: String = ThemeFontChoice.system.rawValue,
-        bubbleID: String = BubbleColorChoice.defaultID,
-        background: ThreadBackground? = nil
-    ) {
-        self.id = id
-        self.name = name
-        self.fontID = fontID
-        self.bubbleID = bubbleID
-        self.background = background
-    }
-
-    var fontChoice: ThemeFontChoice {
-        ThemeFontChoice(rawValue: fontID) ?? .system
-    }
-
-    var bubbleChoice: BubbleColorChoice {
-        BubbleColorChoice.option(for: bubbleID)
-    }
-
-    var isBuiltIn: Bool {
-        id.hasPrefix(BuiltInThemes.idPrefix)
-    }
-
-    /// Trimmed, validated copy ready to save.
-    func normalized() -> AppTheme {
-        var copy = self
-        if copy.id.isEmpty || copy.isBuiltIn {
-            copy.id = UUID().uuidString
+    private var rgb: (r: Double, g: Double, b: Double) {
+        let hue = ((h.truncatingRemainder(dividingBy: 360)) + 360)
+            .truncatingRemainder(dividingBy: 360)
+        let sat = min(max(s, 0), 100) / 100
+        let light = min(max(l, 0), 100) / 100
+        let a = sat * min(light, 1 - light)
+        func channel(_ n: Double) -> Double {
+            let k = (n + hue / 30).truncatingRemainder(dividingBy: 12)
+            return light - a * max(-1, min(k - 3, min(9 - k, 1)))
         }
-        let trimmed = copy.name.trimmingCharacters(in: .whitespacesAndNewlines)
-        copy.name = trimmed.isEmpty ? "My Theme" : String(trimmed.prefix(28))
-        copy.fontID = copy.fontChoice.rawValue
-        copy.bubbleID = copy.bubbleChoice.id
-        return copy
+        return (channel(0), channel(8), channel(4))
     }
 
-    /// A short phrase for VoiceOver and previews.
-    var summary: String {
-        "\(fontChoice.title) font, \(bubbleChoice.name.lowercased()) bubbles, \(backgroundSummary)"
+    var uiColor: UIColor {
+        let c = rgb
+        return UIColor(red: c.r, green: c.g, blue: c.b, alpha: 1)
     }
 
-    var backgroundSummary: String {
-        guard let background else { return "Default background" }
-        switch background.kind {
-        case .color:
-            return "Custom color background"
-        case .motion:
-            return "\(background.effect?.title ?? "Live") background"
-        case .photo:
-            return "Photo background"
+    var color: Color { Color(uiColor: uiColor) }
+
+    /// WCAG relative luminance, used for contrast and dark/light detection.
+    var luminance: Double {
+        let c = rgb
+        func linear(_ value: Double) -> Double {
+            value <= 0.03928 ? value / 12.92 : pow((value + 0.055) / 1.055, 2.4)
         }
+        return 0.2126 * linear(c.r) + 0.7152 * linear(c.g) + 0.0722 * linear(c.b)
+    }
+
+    func lightened(_ amount: Double) -> HSLColor {
+        HSLColor(h: h, s: s, l: min(100, l + amount))
+    }
+
+    func darkened(_ amount: Double) -> HSLColor {
+        HSLColor(h: h, s: s, l: max(0, l - amount))
     }
 }
 
-// MARK: - Built-in themes
+/// The three colours every Ditto-style theme is built from.
+struct ThemeCore: Hashable, Sendable {
+    var background: HSLColor
+    var text: HSLColor
+    var primary: HSLColor
 
-enum BuiltInThemes {
-    static let idPrefix = "builtin."
+    /// Ditto's derived muted foreground: a dimmer, calmer version of text.
+    func mutedText(dark: Bool) -> HSLColor {
+        if dark {
+            return HSLColor(
+                h: text.h,
+                s: max(text.s - 20, 0),
+                l: max(text.l - 30, 40)
+            )
+        }
+        return HSLColor(
+            h: text.h,
+            s: max(text.s - 30, 0),
+            l: min(text.l + 35, 55)
+        )
+    }
 
-    static let defaultTheme = AppTheme(
-        id: "builtin.glass",
+    /// Ditto's contrast picker: near-black navy on light primaries, white on
+    /// dark ones, split at 0.5 perceptual luminance.
+    var primaryForeground: HSLColor {
+        primary.luminance > 0.5
+            ? HSLColor(h: 222.2, s: 84, l: 4.9)
+            : HSLColor(h: 0, s: 0, l: 100)
+    }
+}
+
+/// A conversation's look, ported from Ditto's built-in themes: three core
+/// colours (background, text, primary/bubble), a typeface, and a bundled
+/// wallpaper. Glass is Delivered's default iOS-glass look and uses no override.
+/// Themes are chosen per conversation in Edit Person.
+struct AppTheme: Identifiable, Hashable, Sendable {
+    let id: String
+    let name: String
+    let emoji: String
+    let fontChoice: ThemeFontChoice
+    /// nil only for Glass, which keeps the app's original dynamic look.
+    let core: ThemeCore?
+    let backgroundImageName: String?
+    /// How much the background colour softens the wallpaper.
+    let scrimOpacity: Double
+
+    var isGlass: Bool { core == nil }
+    var isDark: Bool { (core?.background.luminance ?? 1) < 0.2 }
+
+    // MARK: Colours
+
+    var backgroundColor: Color { core?.background.color ?? .clear }
+    var textColor: Color { core?.text.color ?? .primary }
+    var mutedTextColor: Color {
+        guard let core else { return .secondary }
+        return core.mutedText(dark: isDark).color
+    }
+    var accentColor: Color { core?.primary.color ?? Palette.bubble }
+    /// A lighter primary for dark surfaces and avatar initials.
+    var accentLightColor: Color {
+        (core?.primary.lightened(22).color) ?? Palette.bubbleLight
+    }
+    /// A deeper primary for light surfaces and shadows.
+    var accentDeepColor: Color {
+        (core?.primary.darkened(8).color) ?? Palette.bubbleDeep
+    }
+    /// Text drawn on top of a primary-filled bubble or button.
+    var bubbleForegroundColor: Color {
+        core?.primaryForeground.color ?? .white
+    }
+    var accentGradient: LinearGradient {
+        LinearGradient(
+            colors: [accentLightColor, accentColor, accentDeepColor],
+            startPoint: .topLeading,
+            endPoint: .bottomTrailing
+        )
+    }
+    /// Glass keeps the original blue gradient; Ditto themes stay true to their
+    /// primary colour with just a whisper of depth.
+    var bubbleGradient: LinearGradient {
+        if let core {
+            return LinearGradient(
+                colors: [
+                    core.primary.lightened(4).color,
+                    core.primary.color,
+                    core.primary.darkened(5).color,
+                ],
+                startPoint: .topLeading,
+                endPoint: .bottomTrailing
+            )
+        }
+        return Palette.bubbleGradient
+    }
+
+    /// Fixed light/dark appearance for Ditto themes; nil (follow the system)
+    /// for Glass.
+    var preferredColorScheme: ColorScheme? {
+        guard !isGlass else { return nil }
+        return isDark ? .dark : .light
+    }
+
+    /// The wallpaper for the full-bleed conversation backdrop, if any.
+    @MainActor
+    var backgroundImage: UIImage? {
+        ThemeImages.image(named: backgroundImageName)
+    }
+
+    var summary: String {
+        guard !isGlass else { return "System font, blue bubbles, default backdrop" }
+        return "\(fontChoice.title) font, \(isDark ? "dark" : "light") background"
+    }
+
+    var accessibilitySummary: String {
+        guard !isGlass else { return "iOS glass look" }
+        return "\(fontChoice.title) font, \(isDark ? "dark" : "light") colors"
+    }
+
+    // MARK: - Built-in themes
+
+    static let glassID = "glass"
+    static let glass = AppTheme(
+        id: glassID,
         name: "Glass",
-        fontID: ThemeFontChoice.system.rawValue,
-        bubbleID: "blue",
-        background: nil
+        emoji: "🫧",
+        fontChoice: .system,
+        core: nil,
+        backgroundImageName: nil,
+        scrimOpacity: 0
     )
 
-    /// Presets made for Delivered. Every one can be used as-is, or copied
-    /// with + and reshaped into a custom theme.
+    /// Glass first, then Ditto's ported presets.
     static let all: [AppTheme] = [
-        defaultTheme,
+        glass,
         AppTheme(
-            id: "builtin.snowfall",
-            name: "Snowfall",
-            fontID: ThemeFontChoice.rounded.rawValue,
-            bubbleID: "indigo",
-            background: .motion(.snowfall)
+            id: "the-quest",
+            name: "The Quest",
+            emoji: "🗺️",
+            fontChoice: .inter,
+            core: ThemeCore(
+                background: HSLColor(h: 0, s: 0, l: 5.1),
+                text: HSLColor(h: 120, s: 28.8, l: 88.4),
+                primary: HSLColor(h: 98.3, s: 59.2, l: 19.2)
+            ),
+            backgroundImageName: "thequest",
+            scrimOpacity: 0.22
         ),
         AppTheme(
-            id: "builtin.midnight",
-            name: "Midnight",
-            fontID: ThemeFontChoice.playfair.rawValue,
-            bubbleID: "violet",
-            background: .motion(.starfield)
+            id: "mspaint",
+            name: "MS Paint",
+            emoji: "🖥️",
+            fontChoice: .silkscreen,
+            core: ThemeCore(
+                background: HSLColor(h: 200, s: 20, l: 95),
+                text: HSLColor(h: 0, s: 0, l: 10),
+                primary: HSLColor(h: 240, s: 100, l: 50)
+            ),
+            backgroundImageName: "mspaint",
+            scrimOpacity: 0.10
         ),
         AppTheme(
-            id: "builtin.aurora",
-            name: "Aurora",
-            fontID: ThemeFontChoice.dmSans.rawValue,
-            bubbleID: "teal",
-            background: .motion(.aurora)
+            id: "kawaii",
+            name: "Kawaii",
+            emoji: "🌸",
+            fontChoice: .cherryBombOne,
+            core: ThemeCore(
+                background: HSLColor(h: 340, s: 60, l: 95),
+                text: HSLColor(h: 345, s: 30, l: 35),
+                primary: HSLColor(h: 340, s: 100, l: 76)
+            ),
+            backgroundImageName: "kawaii",
+            scrimOpacity: 0.16
         ),
         AppTheme(
-            id: "builtin.rain",
-            name: "Rain",
-            fontID: ThemeFontChoice.serif.rawValue,
-            bubbleID: "slate",
-            background: .motion(.rain)
+            id: "pink",
+            name: "Pink",
+            emoji: "🩷",
+            fontChoice: .comfortaa,
+            core: ThemeCore(
+                background: HSLColor(h: 330, s: 100, l: 96),
+                text: HSLColor(h: 330, s: 30, l: 10),
+                primary: HSLColor(h: 330, s: 90, l: 60)
+            ),
+            backgroundImageName: "pink",
+            scrimOpacity: 0.12
         ),
         AppTheme(
-            id: "builtin.linen",
-            name: "Linen",
-            fontID: ThemeFontChoice.lora.rawValue,
-            bubbleID: "amber",
-            background: .color(hue: 0.09, gradient: 0.62, tone: 0.28)
+            id: "sky",
+            name: "Sky",
+            emoji: "☁️",
+            fontChoice: .nunito,
+            core: ThemeCore(
+                background: HSLColor(h: 200, s: 60, l: 88),
+                text: HSLColor(h: 220, s: 30, l: 15),
+                primary: HSLColor(h: 280, s: 55, l: 65)
+            ),
+            backgroundImageName: "sky",
+            scrimOpacity: 0.10
         ),
         AppTheme(
-            id: "builtin.blush",
-            name: "Blush",
-            fontID: ThemeFontChoice.caveat.rawValue,
-            bubbleID: "rose",
-            background: .color(hue: 0.96, gradient: 0.55, tone: 0.30)
+            id: "motherboard",
+            name: "Motherboard",
+            emoji: "🪟",
+            fontChoice: .courierPrime,
+            core: ThemeCore(
+                background: HSLColor(h: 0, s: 0, l: 75),
+                text: HSLColor(h: 0, s: 0, l: 5),
+                primary: HSLColor(h: 240, s: 100, l: 30)
+            ),
+            backgroundImageName: "motherboard",
+            scrimOpacity: 0.12
         ),
         AppTheme(
-            id: "builtin.sunset",
-            name: "Sunset",
-            fontID: ThemeFontChoice.dmSans.rawValue,
-            bubbleID: "coral",
-            background: .color(hue: 0.045, gradient: 0.78, tone: 0.52)
+            id: "ocean",
+            name: "Ocean",
+            emoji: "🌊",
+            fontChoice: .nunito,
+            core: ThemeCore(
+                background: HSLColor(h: 195, s: 50, l: 12),
+                text: HSLColor(h: 185, s: 30, l: 92),
+                primary: HSLColor(h: 175, s: 70, l: 50)
+            ),
+            backgroundImageName: "ocean",
+            scrimOpacity: 0.30
         ),
         AppTheme(
-            id: "builtin.graphite",
-            name: "Graphite",
-            fontID: ThemeFontChoice.mono.rawValue,
-            bubbleID: "slate",
-            background: .color(hue: 0.60, gradient: 0.18, tone: 0.82)
+            id: "galaxy",
+            name: "Galaxy",
+            emoji: "🌌",
+            fontChoice: .dmSans,
+            core: ThemeCore(
+                background: HSLColor(h: 260, s: 40, l: 8),
+                text: HSLColor(h: 220, s: 30, l: 95),
+                primary: HSLColor(h: 270, s: 80, l: 65)
+            ),
+            backgroundImageName: "galaxy",
+            scrimOpacity: 0.20
+        ),
+        AppTheme(
+            id: "forest",
+            name: "Forest",
+            emoji: "🌲",
+            fontChoice: .merriweather,
+            core: ThemeCore(
+                background: HSLColor(h: 150, s: 30, l: 10),
+                text: HSLColor(h: 120, s: 20, l: 90),
+                primary: HSLColor(h: 150, s: 60, l: 45)
+            ),
+            backgroundImageName: "forest",
+            scrimOpacity: 0.26
+        ),
+        AppTheme(
+            id: "clearsky",
+            name: "Clear Sky Vibes",
+            emoji: "✨",
+            fontChoice: .comfortaa,
+            core: ThemeCore(
+                background: HSLColor(h: 228, s: 37, l: 8),
+                text: HSLColor(h: 185, s: 100, l: 72),
+                primary: HSLColor(h: 300, s: 100, l: 60)
+            ),
+            backgroundImageName: "clearsky",
+            scrimOpacity: 0.16
+        ),
+        AppTheme(
+            id: "quiethorizon",
+            name: "Quiet Horizon",
+            emoji: "🌅",
+            fontChoice: .lora,
+            core: ThemeCore(
+                background: HSLColor(h: 0, s: 7, l: 22),
+                text: HSLColor(h: 0, s: 0, l: 100),
+                primary: HSLColor(h: 170, s: 15, l: 39)
+            ),
+            backgroundImageName: "quiethorizon",
+            scrimOpacity: 0.30
+        ),
+        AppTheme(
+            id: "silenttorii",
+            name: "Silent Torii",
+            emoji: "⛩️",
+            fontChoice: .dmSans,
+            core: ThemeCore(
+                background: HSLColor(h: 0, s: 7, l: 22),
+                text: HSLColor(h: 0, s: 0, l: 100),
+                primary: HSLColor(h: 3, s: 62, l: 50)
+            ),
+            backgroundImageName: "silenttorii",
+            scrimOpacity: 0.26
         ),
     ]
 
-    static func theme(id: String) -> AppTheme? {
-        all.first(where: { $0.id == id })
+    static func theme(id: String?) -> AppTheme {
+        guard let id, let match = all.first(where: { $0.id == id }) else { return glass }
+        return match
+    }
+
+    /// What to store on a contact: nil for Glass (the default), otherwise a
+    /// recognized preset id.
+    static func storedID(for id: String?) -> String? {
+        let theme = theme(id: id)
+        return theme.isGlass ? nil : theme.id
+    }
+}
+
+/// Loads the bundled theme wallpapers out of the Swift package.
+@MainActor
+enum ThemeImages {
+    private static let cache = NSCache<NSString, UIImage>()
+
+    static func image(named name: String?) -> UIImage? {
+        guard let name, !name.isEmpty else { return nil }
+        if let cached = cache.object(forKey: name as NSString) { return cached }
+        let url = Bundle.module.url(forResource: name, withExtension: "jpg", subdirectory: "Themes")
+            ?? Bundle.module.url(forResource: name, withExtension: "jpg")
+        guard let url, let image = UIImage(contentsOfFile: url.path) else { return nil }
+        cache.setObject(image, forKey: name as NSString)
+        return image
     }
 }
 
 // MARK: - Environment
 
 private struct AppThemeKey: EnvironmentKey {
-    static let defaultValue = BuiltInThemes.defaultTheme
+    static let defaultValue = AppTheme.glass
 }
 
 extension EnvironmentValues {
+    /// The theme of the conversation currently on screen. Glass everywhere else.
     var appTheme: AppTheme {
         get { self[AppThemeKey.self] }
         set { self[AppThemeKey.self] = newValue }

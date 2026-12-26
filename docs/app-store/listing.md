@@ -26,19 +26,20 @@ WHY DELIVERED IS DIFFERENT
 
 • No one replies. There are no fake contacts, no “not delivered” errors, and no read receipts.
 • Everything stays on your iPhone. No Delivered servers, no account, no analytics, no ads.
-• Your words are yours. Export all of your people, voice memos, transcripts, messages, photos, themes, and link previews to a plain zip whenever you like.
+• Your words are yours. Export all of your people, voice memos, transcripts, messages, photos, conversation themes, checklists, and link previews to a plain zip whenever you like.
 
 WHAT YOU CAN DO
 
 • Talk: record voice memos with one tap, or type a message in the same thread with the normal iOS keyboard.
+• Check things off: start each line with -- to send a tappable to-do bubble. Tap an item to cross it out; tap again to undo.
 • Share: attach photos from your photo library, take a photo, or choose an image file; tap a photo to zoom and pan.
 • Read: on supported devices, voice memos are transcribed on your iPhone — transcripts open automatically, and you can tap the chevron to hide one.
 • Find: search across your memos, transcripts, messages, names, and dates.
 • Gather: select memos and messages to copy their text and transcripts in order — ready to paste into another app — or delete them with a confirmation. Long-press any message, transcript, or photo to copy or delete that single item.
 • Keep people close: add a photo, or pick any emoji from the emoji keyboard with a background color, and pin the people you talk to most.
-• Make it yours: themes change the typeface, bubble color, and background across the whole app. Start from presets like Glass, Snowfall, Midnight, Aurora, Rain, Linen, Blush, Sunset, and Graphite — or build and save your own theme with its own font, bubble color, and background.
+• Make each conversation yours: give any thread its own theme — Glass (the default iOS glass look) or Ditto-style presets like Pink, Kawaii, MS Paint, Ocean, Galaxy, Forest, Sky, Motherboard, Clear Sky Vibes, Quiet Horizon, Silent Torii, and The Quest. Each theme changes the font, bubble color, text color, and wallpaper.
 • Preview links: when Link Previews is on, links you send show a card with a title, description, and image fetched directly from the website. Turn it off in Settings to send plain links with no network requests.
-• Back up: export everything as a readable file to Files, AirDrop, or your own backup, including your themes and link previews. Restore it on a new phone.
+• Back up: export everything as a readable file to Files, AirDrop, or your own backup, including your conversation themes, checklists, and link previews. Restore it on a new phone.
 
 QUIET BY DESIGN
 
@@ -123,6 +124,7 @@ In App Store Connect → App Privacy:
 
 ## Export Compliance
 
-Delivered implements no cryptography of its own and contains no networking code. Files are
-protected using iOS Data Protection (`completeUnlessOpen`). Answer **No** to “Does your app use
-encryption?” (standard iOS-provided encryption only).
+Delivered implements no cryptography of its own. It uses standard iOS networking only for the
+optional Link Previews feature (direct HTTPS requests to the linked site; no custom protocol or
+cipher). Files are protected using iOS Data Protection (`completeUnlessOpen`). Answer **No** to
+“Does your app use encryption?” (standard iOS-provided encryption only).

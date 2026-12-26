@@ -7,7 +7,7 @@ struct VoiceMemoGlyph: View {
     @Environment(\.appTheme) private var theme
     var color: Color? = nil
 
-    private var resolvedColor: Color { color ?? theme.bubbleChoice.base }
+    private var resolvedColor: Color { color ?? theme.accentColor }
 
     private static let barHeights: [CGFloat] = [0.42, 0.72, 1.0, 0.72, 0.42]
 

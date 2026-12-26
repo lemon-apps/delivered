@@ -5,7 +5,7 @@ import SwiftUI
 /// Pull down to search across every thread by words or date.
 struct ContactsListView: View {
     @Environment(\.modelContext) private var context
-    @Environment(\.appTheme) private var theme
+    @Environment(\.colorScheme) private var systemColorScheme
     @Query private var contacts: [Contact]
 
     @State private var path: [ThreadRoute] = []
@@ -26,7 +26,7 @@ struct ContactsListView: View {
                 }
             }
             .background {
-                ThemeBackdropView()
+                DeliveredBackground()
                     .ignoresSafeArea()
             }
             .overlay(alignment: .bottomTrailing) {
@@ -75,7 +75,7 @@ struct ContactsListView: View {
                 }
             }
             .sheet(item: $editorRoute) { route in
-                ContactEditorView(contact: route.contact) { created in
+                ContactEditorView(contact: route.contact, systemColorScheme: systemColorScheme) { created in
                     path.append(ThreadRoute(contactID: created.id, messageID: nil))
                 }
             }
@@ -145,7 +145,7 @@ struct ContactsListView: View {
             VStack(spacing: 14) {
                 Image(systemName: "bubble.left.and.bubble.right")
                     .font(.system(size: 42, weight: .regular))
-                    .foregroundStyle(theme.bubbleChoice.base)
+                    .foregroundStyle(Palette.bubble)
                     .symbolRenderingMode(.hierarchical)
 
                 Text("Who do you want to talk to?")
@@ -162,7 +162,7 @@ struct ContactsListView: View {
                     .padding(.horizontal, 18)
                     .padding(.vertical, 10)
                     .glassEffect(
-                        .regular.tint(theme.bubbleChoice.base.opacity(0.22)),
+                        .regular.tint(Palette.bubble.opacity(0.22)),
                         in: .capsule
                     )
                     .padding(.top, 4)

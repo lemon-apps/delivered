@@ -23,10 +23,11 @@ enum AvatarMode: String, CaseIterable, Identifiable {
 struct ContactEditorView: View {
     @Environment(\.modelContext) private var context
     @Environment(\.dismiss) private var dismiss
-    @Environment(\.appTheme) private var theme
+    @Environment(\.colorScheme) private var environmentScheme
 
     let contact: Contact?
     var onCreated: ((Contact) -> Void)?
+    private let systemColorScheme: ColorScheme?
 
     @State private var name: String
     @State private var photoData: Data?
@@ -38,16 +39,28 @@ struct ContactEditorView: View {
     @State private var photoError: String?
     @State private var isConfirmingDelete = false
     @State private var errorMessage: String?
+    @State private var draftThemeID: String
+    @State private var showingThemePicker = false
 
-    init(contact: Contact?, onCreated: ((Contact) -> Void)? = nil) {
+    init(contact: Contact?, systemColorScheme: ColorScheme? = nil, onCreated: ((Contact) -> Void)? = nil) {
         self.contact = contact
         self.onCreated = onCreated
+        self.systemColorScheme = systemColorScheme
         let existingEmoji = AvatarPalette.sanitizedEmoji(contact?.avatarEmoji ?? "")
         _name = State(initialValue: contact?.name ?? "")
         _photoData = State(initialValue: contact?.photoData)
         _mode = State(initialValue: existingEmoji.isEmpty ? .photo : .emoji)
         _draftEmoji = State(initialValue: existingEmoji.isEmpty ? "🙂" : existingEmoji)
         _draftColorID = State(initialValue: AvatarPalette.option(for: contact?.avatarColorID).id)
+        _draftThemeID = State(initialValue: contact?.theme.id ?? AppTheme.glass.id)
+    }
+
+    private var draftTheme: AppTheme {
+        AppTheme.theme(id: draftThemeID)
+    }
+
+    private var baseScheme: ColorScheme {
+        systemColorScheme ?? environmentScheme
     }
 
     var body: some View {
@@ -75,6 +88,7 @@ struct ContactEditorView: View {
                             .textInputAutocapitalization(.words)
                             .autocorrectionDisabled()
                             .submitLabel(.done)
+                            .foregroundStyle(draftTheme.textColor)
                             .padding(.horizontal, 16)
                             .frame(minHeight: 48)
                             .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 24, style: .continuous))
@@ -98,6 +112,8 @@ struct ContactEditorView: View {
                         emojiSection
                         colorSection
                     }
+
+                    themeSection
 
                     if let photoError {
                         Text(photoError)
@@ -134,27 +150,38 @@ struct ContactEditorView: View {
             }
             .scrollDismissesKeyboard(.interactively)
             .background {
-                ThemeBackdropView()
+                ConversationBackdropView(theme: draftTheme, scrimBoost: 0.22)
                     .ignoresSafeArea()
             }
             .toolbarBackground(
-                theme.background == nil ? .automatic : .visible,
+                draftTheme.isGlass ? .automatic : .hidden,
                 for: .navigationBar
             )
+            .toolbarColorScheme(draftTheme.preferredColorScheme, for: .navigationBar)
             .navigationTitle(contact == nil ? "New Person" : "Edit Person")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button("Cancel") { dismiss() }
-                        .foregroundStyle(.primary)
-                        .tint(.primary)
+                        .foregroundStyle(draftTheme.textColor)
+                        .tint(draftTheme.textColor)
                 }
                 ToolbarItem(placement: .confirmationAction) {
                     Button(contact == nil ? "Create" : "Save") { save() }
-                        .foregroundStyle(.primary)
-                        .tint(.primary)
+                        .foregroundStyle(draftTheme.textColor)
+                        .tint(draftTheme.textColor)
                         .disabled(trimmedName.isEmpty)
                 }
+            }
+            .sheet(isPresented: $showingThemePicker) {
+                ThemePickerView(
+                    selection: $draftThemeID,
+                    personName: trimmedName.isEmpty ? (contact?.name ?? "Someone") : trimmedName,
+                    photoData: mode == .photo ? photoData : nil,
+                    emoji: mode == .emoji ? (draftEmoji.isEmpty ? "🙂" : draftEmoji) : nil,
+                    colorID: draftColorID,
+                    baseScheme: baseScheme
+                )
             }
             .onChange(of: photoItem) { _, item in
                 loadPhoto(item)
@@ -180,6 +207,10 @@ struct ContactEditorView: View {
                 Text("This deletes your whole conversation with \(contact?.name ?? "this person"), including every voice memo and message in it. This can’t be undone.")
             }
         }
+        .environment(\.appTheme, draftTheme)
+        .environment(\.font, draftTheme.fontChoice.font(.body))
+        .environment(\.colorScheme, draftTheme.preferredColorScheme ?? baseScheme)
+        .tint(draftTheme.textColor)
     }
 
     private var trimmedName: String {
@@ -197,15 +228,73 @@ struct ContactEditorView: View {
         return "Initials avatar"
     }
 
+    @ViewBuilder
     private func sectionHeader(_ title: String) -> some View {
-        Text(title)
-            .themeFont(.footnote, weight: .semibold)
-            .foregroundStyle(.secondary)
-            .padding(.horizontal, 14)
+        if draftTheme.isGlass {
+            Text(title)
+                .themeFont(.footnote, weight: .semibold)
+                .foregroundStyle(.secondary)
+                .padding(.horizontal, 14)
+        } else {
+            Text(title)
+                .themeFont(.footnote, weight: .semibold)
+                .foregroundStyle(draftTheme.textColor)
+                .padding(.horizontal, 10)
+                .padding(.vertical, 3)
+                .glassEffect(.regular, in: .capsule)
+                .padding(.horizontal, 14)
+        }
+    }
+
+    private var themeSection: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            sectionHeader("Theme")
+
+            Button {
+                showingThemePicker = true
+            } label: {
+                HStack(spacing: 12) {
+                    ThemeSwatch(theme: draftTheme, cornerRadius: 12)
+                        .frame(width: 42, height: 42)
+
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(draftTheme.name)
+                            .themeFont(.body, weight: .medium)
+                        Text(draftTheme.isGlass
+                             ? "Default iOS glass"
+                             : "\(draftTheme.fontChoice.title) · \(draftTheme.isDark ? "Dark" : "Light")")
+                            .themeFont(.footnote)
+                            .foregroundStyle(draftTheme.mutedTextColor)
+                    }
+
+                    Spacer(minLength: 0)
+
+                    Image(systemName: "chevron.right")
+                        .font(.caption.weight(.semibold))
+                        .foregroundStyle(draftTheme.mutedTextColor)
+                }
+                .foregroundStyle(draftTheme.textColor)
+                .padding(.horizontal, 14)
+                .padding(.vertical, 12)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 24, style: .continuous))
+                .contentShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
+            }
+            .buttonStyle(.plain)
+            .padding(.horizontal, 16)
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel("Conversation theme")
+            .accessibilityValue(draftTheme.name)
+            .accessibilityHint("Opens theme picker")
+        }
     }
 
     @ViewBuilder
     private var photoSection: some View {
+        photoSectionContent(textColor: draftTheme.textColor)
+    }
+
+    private func photoSectionContent(textColor: Color) -> some View {
         VStack(alignment: .leading, spacing: 10) {
             sectionHeader("Photo")
 
@@ -213,10 +302,10 @@ struct ContactEditorView: View {
                 if photoData != nil {
                     PhotosPicker(selection: $photoItem, matching: .images) {
                         Label("Change Photo", systemImage: "photo")
-                            .foregroundStyle(.primary)
+                            .foregroundStyle(textColor)
                     }
                     .buttonStyle(.glass)
-                    .tint(.primary)
+                    .tint(textColor)
 
                     Button("Remove Photo", role: .destructive) {
                         photoData = nil
@@ -225,10 +314,10 @@ struct ContactEditorView: View {
                 } else {
                     PhotosPicker(selection: $photoItem, matching: .images) {
                         Label("Choose Photo", systemImage: "photo")
-                            .foregroundStyle(.primary)
+                            .foregroundStyle(textColor)
                     }
                     .buttonStyle(.glass)
-                    .tint(.primary)
+                    .tint(textColor)
                 }
 
                 if isLoadingPhoto {
@@ -236,7 +325,7 @@ struct ContactEditorView: View {
                         ProgressView()
                         Text("Loading photo…")
                             .themeFont(.subheadline)
-                            .foregroundStyle(.secondary)
+                            .foregroundStyle(draftTheme.mutedTextColor)
                     }
                 }
             }
@@ -255,17 +344,18 @@ struct ContactEditorView: View {
                 HStack(spacing: 12) {
                     Text(draftEmoji.isEmpty ? "Pick an emoji" : draftEmoji)
                         .font(draftEmoji.isEmpty ? .body : .system(size: 30))
-                        .foregroundStyle(draftEmoji.isEmpty ? .secondary : .primary)
+                        .foregroundStyle(draftEmoji.isEmpty ? draftTheme.mutedTextColor : draftTheme.textColor)
                         .frame(minWidth: 36)
 
                     Text(draftEmoji.isEmpty ? "Choose an emoji" : "Change emoji")
                         .themeFont(.body, weight: .medium)
+                        .foregroundStyle(draftTheme.textColor)
 
                     Spacer(minLength: 0)
 
                     Image(systemName: "face.smiling")
                         .font(.title3)
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(draftTheme.mutedTextColor)
                 }
                 .padding(.horizontal, 16)
                 .frame(maxWidth: .infinity, minHeight: 56)
@@ -376,6 +466,7 @@ struct ContactEditorView: View {
             contact.photoData = finalPhoto
             contact.avatarEmoji = finalEmoji
             contact.avatarColorID = finalColorID
+            contact.themeID = AppTheme.storedID(for: draftThemeID)
             do {
                 try context.save()
             } catch {
@@ -388,7 +479,8 @@ struct ContactEditorView: View {
                 name: trimmedName,
                 photoData: finalPhoto,
                 avatarEmoji: finalEmoji,
-                avatarColorID: finalColorID
+                avatarColorID: finalColorID,
+                themeID: AppTheme.storedID(for: draftThemeID)
             )
             context.insert(created)
             do {

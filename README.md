@@ -44,16 +44,17 @@ Delivered feels at home on iPhone: Liquid Glass chrome, iMessage-blue bubbles, a
 
 | | |
 |---|---|
-| **Talk** | Record voice memos with one tap, or type in the same thread. Voice memos show a live waveform while recording and a scrubbable waveform with progress during playback. |
+| **Talk** | Record voice memos with one tap, or type in the same thread with the native iOS keyboard. The keyboard Return key adds a new line; the arrow sends. Voice memos show a live waveform while recording and a scrubbable waveform with progress during playback. |
+| **Checklists** | Start each line with `--` to send a tappable to-do bubble — `-- Water the plants` on one line, `-- Call Mom` on the next. Tap an item to strike it through; tap again to undo. Done state is saved with the message. |
 | **Read** | On supported devices, voice memos are transcribed on your iPhone. Transcripts open by default, an animated indicator shows while transcription is running, and silent memos say “No audio detected.” Tap the chevron to collapse or expand a transcript. |
 | **Find** | Search across memos, transcripts, messages, names and dates. |
 | **Share** | Attach photos from your library, take a photo, or choose an image file. Tap a photo to open a full-screen viewer with pinch-to-zoom, double-tap zoom and drag to pan; swipe down to dismiss. |
 | **Keep the thread clear** | Messages are grouped by day with small centered date separators, like Messages — Today, Yesterday, or the date. |
 | **Copy, select or delete one** | Long-press a typed message, a transcript, a voice memo, or a photo for **Copy**, **Select**, and **Delete** — in that order. Deletes are red and ask for confirmation. |
 | **Make it yours** | Tap the avatar and name at the top of a thread to edit that person — or create someone new with a name, photo or emoji in one sheet. Choose a photo, or tap the emoji field to open the **emoji keyboard** and pick any emoji with a background color for a contact avatar, just like Contacts. Initials are the fallback. |
-| **Themes** | Change the look across the whole app. Settings → Theme opens **My Themes** and **Presets**: **Glass** (the default iOS glass look), Snowfall, Midnight, Aurora, Rain, Linen, Blush, Sunset and Graphite. Each theme picks a **typeface** — system designs plus bundled Lora, Playfair Display, DM Sans and Caveat — a **bubble color** and a **background** (Default, a live Canvas look, a custom Flat ↔ Rich color or a photo). The whole Theme sheet is a live preview; **+** starts from the current look and saves your own theme, and custom cards have a pencil to edit or delete. Live looks run at up to 60 fps (30 fps in Low Power Mode), pause off-screen and become still frames with Reduce Motion. |
+| **Conversation themes** | Give each conversation its own look. Tap the avatar and name in a thread → **Theme** and choose **Glass** (the default iOS glass look) or a preset ported from Ditto: **The Quest, MS Paint, Kawaii, Pink, Sky, Motherboard, Ocean, Galaxy, Forest, Clear Sky Vibes, Quiet Horizon** and **Silent Torii**. Each sets a typeface (bundled Inter, Comfortaa, Cherry Bomb One, Silkscreen, Nunito, Courier Prime, DM Sans, Merriweather and Lora), bubble color, text color and full-bleed wallpaper. Bubble text switches between light and dark automatically for contrast. The picker is a live preview, the choice belongs only to that conversation, and Home and Settings stay Glass. Themes are bundled — no events, relays or network requests. |
 | **Preview links** | Send a link and, while **Link Previews** is on in Settings, Delivered fetches its OpenGraph title, description and image directly from that HTTPS website — an ephemeral, cookie-free request with no Delivered server — and shows a tappable card under the message. Links are tappable in messages, previews stay on this iPhone and travel in exports. Turn Link Previews off to send links as plain text and make no network requests. |
-| **Back up** | Export everything as a readable zip to Files, AirDrop, or your own backup — audio, transcripts, messages, photos, people, avatars, **themes**, **link previews** and backgrounds. Restore it on a new iPhone. |
+| **Back up** | Export everything as a readable zip to Files, AirDrop, or your own backup — audio, transcripts, messages, photos, people, avatars, **conversation themes**, **checklists**, **link previews** and their images. Restore it on a new iPhone. |
 | **Keep close** | Pin the people you talk to most. Pin is warm amber, delete is red, and a full swipe goes to delete with confirmation. |
 
 ## Select. Copy. Paste.
@@ -66,14 +67,25 @@ Long-press a message and choose **Select** — that message is ticked and select
 
 Need just one thing? The same long-press menu has **Copy** first, then **Select**, then **Delete**. Every delete asks for confirmation first.
 
+## To-do bubbles
+
+Type a checklist with the `--` shorthand and send it:
+
+```text
+-- Water the plants
+-- Call Mom
+```
+
+Every non-empty line starts with `--`, so the message arrives as one bubble of tappable items instead of plain text. Tap an item to mark it done — it gets a check and strikethrough — and tap again to undo. The state survives relaunching and travel with Export Everything. If a message mixes `--` lines with ordinary text, it stays plain text.
+
 ## Private by design
 
 - **No accounts, no sign-in, no Delivered servers.**
 - **No analytics, no crash reporting, no ads, no third-party SDKs.**
 - **No subscriptions, no in-app purchases.**
 - **On-device transcription** with Apple’s SpeechAnalyzer framework.
-- Voice memos, transcripts, messages, photos, avatars, themes, link previews and contact artwork stay in the app’s private sandbox; audio and images are protected with iOS Data Protection.
-- Live backgrounds are painted locally with SwiftUI Canvas at up to 60 fps — no video files and no new permissions. Custom photo backgrounds use the same photos picker as attachments, so only the photo you choose is read.
+- Voice memos, transcripts, messages, photos, avatars, checklist state, conversation themes, link previews and contact artwork stay in the app’s private sandbox; audio and images are protected with iOS Data Protection.
+- **Conversation themes are bundled.** Wallpapers ship in the app and fonts ship under the SIL Open Font License 1.1; no theme events, relays, font downloads or new permissions are used. Theme choices stay on this iPhone.
 - **Optional Link Previews** are the only network feature. When on (Settings → Links), sending an HTTPS link makes one ephemeral, cookie-free request directly from your iPhone to that website for its title, description and OpenGraph image. There is no Delivered proxy, no account, no cookie jar, no browsing history and no identifier; previews and images stay on this iPhone. Turn Link Previews off for a fully offline app. Private and local-network hosts are never fetched.
 - Light and dark mode, Dynamic Type, VoiceOver, and native iOS 26 Liquid Glass.
 
@@ -114,22 +126,24 @@ App Store build and upload steps are in [docs/app-store/README.md](docs/app-stor
 ```
 Sources/Delivered/
   DeliveredApp.swift          app entry point
-  Theme.swift                 palette, bubble shape, tinted background
-  Models/                     SwiftData models: Contact, Message
+  Theme.swift                 Glass palette, bubble shape, default backdrop
+  Models/                     SwiftData models: Contact, Message, TodoList
   Audio/                      AudioFiles, ThreadModel, RecordingJournal, RecordingRecovery
-  Backgrounds/                backgrounds for themes: Flat → Rich color recipes, live
-                              Canvas looks, photo files, picker and live preview
-  Theme/                      AppTheme, presets, theme store, Themes library, Theme builder
+  Theme/                      conversation themes ported from Ditto: Ditto-style core
+                              colors, the 12 presets + Glass, live Theme picker,
+                              full-bleed backdrop, swatches
   Links/                      optional link previews: OpenGraph fetcher and parser,
                               preview files, tappable preview card and linkified text
-  Resources/Fonts/            bundled OFL fonts (Lora, Playfair Display, DM Sans, Caveat)
-                              with their licenses
+  Resources/Fonts/            bundled OFL fonts (Inter, Comfortaa, Cherry Bomb One,
+                              Silkscreen, Nunito, Courier Prime, DM Sans, Merriweather,
+                              Lora) with their licenses
+  Resources/Themes/           bundled theme wallpapers (ported from Ditto presets)
   Transcription/              on-device SpeechAnalyzer transcription
   Search/                     SearchIndex
   Data/                       Library, ContactPhoto, ImageFiles
-  Backup/                     zip export/restore and manifest format (v5)
-  Views/                      list, thread, composer, bubbles, waveform, photo viewer,
-                              person editor, settings
+  Backup/                     zip export/restore and manifest format (v6)
+  Views/                      list, thread, composer, bubbles, to-do bubble, waveform,
+                              photo viewer, person editor, settings
 design/                       app icon source (SVG + 1024 PNG)
 docs/app-store/screenshots/   five 6.9-inch App Store screenshots (1320 x 2868)
 docs/app-store/preview/       App Store product page and gallery mockups
@@ -139,9 +153,11 @@ docs/app-store/demo-assets/   original CC0 demo artwork
 </details>
 
 <details>
-<summary><strong>Fonts</strong></summary>
+<summary><strong>Fonts &amp; theme wallpapers</strong></summary>
 
-Themes bundle four typefaces under the SIL Open Font License 1.1: **Lora**, **Playfair Display**, **DM Sans** and **Caveat**. The license texts ship with the fonts in `Sources/Delivered/Resources/Fonts/Licenses/`. The other font choices — System, Rounded, Serif and Mono — are iOS system designs.
+Conversation themes bundle nine typefaces under the SIL Open Font License 1.1: **Inter**, **Comfortaa**, **Cherry Bomb One**, **Silkscreen**, **Nunito**, **Courier Prime**, **DM Sans**, **Merriweather** and **Lora**. The license texts ship with the fonts in `Sources/Delivered/Resources/Fonts/Licenses/`. Glass uses the iOS system font.
+
+The twelve Ditto-inspired presets also bundle their wallpapers so themes work offline. Their original sources are listed in [`Sources/Delivered/Resources/Themes/CREDITS.md`](Sources/Delivered/Resources/Themes/CREDITS.md).
 
 </details>
 

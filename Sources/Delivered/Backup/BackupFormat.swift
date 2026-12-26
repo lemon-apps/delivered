@@ -1,16 +1,12 @@
 import Foundation
 
 /// The JSON inside an export, plus the readable Markdown index.
-/// Field names are stable and versioned: future versions can read v1 files.
+/// Field names are stable and versioned: future versions can read older files.
 struct BackupFile: Codable {
     var format: String
     var version: Int
     var exportedAt: String
     var contacts: [BackupContact]
-    /// Custom themes saved on the phone (v5+). Older exports decode these as nil.
-    var themes: [AppTheme]? = nil
-    /// Which theme was active when exported (v5+).
-    var activeThemeID: String? = nil
 }
 
 struct BackupContact: Codable {
@@ -23,10 +19,8 @@ struct BackupContact: Codable {
     /// An emoji avatar and its background colour id (Contacts-style avatar).
     var emoji: String?
     var emojiColor: String?
-    /// Per-thread background (v3+). Older exports decode this as nil.
-    var background: ThreadBackground?
-    /// e.g. "backgrounds/<id>.jpg" for a custom photo background.
-    var backgroundPhoto: String?
+    /// Per-conversation Ditto theme id (v6). nil or missing means Glass.
+    var themeID: String? = nil
     var messages: [BackupMessage]
 }
 
@@ -46,6 +40,8 @@ struct BackupMessage: Codable {
     var linkPreview: LinkPreview? = nil
     /// e.g. "previews/<id>.jpg" for the preview image.
     var linkPreviewImage: String? = nil
+    /// Done item indexes for a `--` todo-list message (v6).
+    var todoCompleted: [Int]? = nil
 }
 
 /// ISO-8601 with milliseconds, in UTC. Falls back to plain ISO-8601 when reading.
@@ -79,15 +75,6 @@ enum MarkdownIndex {
         lines.append("\(backup.contacts.count) \(backup.contacts.count == 1 ? "person" : "people") · \(messageCount) \(messageCount == 1 ? "entry" : "entries")")
         lines.append("")
 
-        if let themes = backup.themes, !themes.isEmpty {
-            lines.append("## Themes")
-            lines.append("")
-            for theme in themes {
-                lines.append("- **\(theme.name)** — \(theme.summary)")
-            }
-            lines.append("")
-        }
-
         for contact in backup.contacts {
             lines.append("## \(contact.name)")
             lines.append("")
@@ -100,13 +87,12 @@ enum MarkdownIndex {
                 lines.append("Emoji avatar: \(emoji)\(color)")
                 lines.append("")
             }
-            if let background = contact.background {
-                var line = "Background: \(background.summary)"
-                if let photo = contact.backgroundPhoto {
-                    line += " · `\(photo)`"
+            if let themeID = contact.themeID, !themeID.isEmpty {
+                let theme = AppTheme.theme(id: themeID)
+                if !theme.isGlass {
+                    lines.append("Theme: \(theme.name) (\(theme.fontChoice.title))")
+                    lines.append("")
                 }
-                lines.append(line)
-                lines.append("")
             }
             if contact.messages.isEmpty {
                 lines.append("_No messages yet._")
@@ -126,6 +112,16 @@ enum MarkdownIndex {
                         for part in transcript.split(separator: "\n", omittingEmptySubsequences: false) {
                             lines.append("  > \(part)")
                         }
+                    }
+                } else if let text = message.text, let todo = TodoList(text) {
+                    lines.append("- **\(when)** — To-do")
+                    let checked = Set(message.todoCompleted ?? [])
+                    for item in todo.items {
+                        lines.append("  - [\(checked.contains(item.index) ? "x" : " ")] \(item.text)")
+                    }
+                    if let preview = message.linkPreview {
+                        let title = preview.title.map { " \($0) —" } ?? ""
+                        lines.append("  Link preview:\(title) \(preview.url)")
                     }
                 } else if let text = message.text {
                     let flat = text.replacingOccurrences(of: "\n", with: "\n  ")

@@ -18,8 +18,9 @@ steps".
 | App Store screenshots, 6.9-inch iPhone, 1320×2868 | [`screenshots/`](screenshots/) |
 | Mockups of the App Store page and full gallery | [`preview/`](preview/) |
 | Privacy manifest (`PrivacyInfo.xcprivacy`) | `Sources/Delivered/PrivacyInfo.xcprivacy` |
-| Themes (fonts, bubble colors, backgrounds), presets and My Themes (v5 export) | `Sources/Delivered/Theme/`, `Sources/Delivered/Backgrounds/`, `Sources/Delivered/Resources/Fonts/` |
-| Optional Link Previews: OpenGraph metadata/image fetch, cached previews, export (v5) | `Sources/Delivered/Links/` |
+| Conversation themes ported from Ditto (12 presets + Glass): per-conversation theme choice, bundled fonts and wallpapers | `Sources/Delivered/Theme/`, `Sources/Delivered/Resources/Fonts/`, `Sources/Delivered/Resources/Themes/` |
+| To-do `--` shorthand: checklist bubbles, persisted tap-to-strike state, export (v6) | `Sources/Delivered/Models/TodoList.swift`, `Sources/Delivered/Views/TodoBubble.swift` |
+| Optional Link Previews: OpenGraph metadata/image fetch, cached previews, export (v6) | `Sources/Delivered/Links/` |
 | Bundle ID | `io.github.lemon-apps.delivered` |
 | Code repo (public) | https://github.com/lemon-apps/delivered |
 
@@ -141,24 +142,31 @@ From [`listing.md`](listing.md):
   still readable (an unfinalized m4a may be discarded).
 - **Source** is public at https://github.com/lemon-apps/delivered and is linked from Settings →
   Source Code; the site/support page links to it as well.
-- **Themes** were verified in the simulator: all nine presets (Glass, Snowfall, Midnight, Aurora,
-  Rain, Linen, Blush, Sunset, Graphite), bundled fonts loading (Lora, Playfair Display, DM Sans,
-  Caveat) with Dynamic Type scaling, the live full-sheet Theme editor (Name, Font, Bubble Color,
-  Background picker, sample thread), creating/editing/deleting custom themes, photo-background
-  theme file copy/cleanup, and live updates across Home, Thread, Settings and Edit Person.
+- **Conversation themes** were verified in the simulator: Glass plus all twelve Ditto-ported
+  presets (The Quest, MS Paint, Kawaii, Pink, Sky, Motherboard, Ocean, Galaxy, Forest, Clear Sky
+  Vibes, Quiet Horizon, Silent Torii), bundled fonts and wallpapers loading offline, the live
+  full-sheet picker preview, picking a theme in Edit Person → Theme, saving it to one
+  conversation only while Home/Settings and other threads stay Glass, automatic bubble-text
+  contrast (e.g. dark text on Ocean's teal bubbles, white on the rest), themed editor preview,
+  cancellation discarding the draft, and resetting to Glass. No events, relays or theme network
+  requests are used.
+- **To-do `--` shorthand** was verified in the simulator: typing `-- item` lines with the
+  software keyboard (Return adds a new line, arrow sends), sending as a checklist bubble, tapping
+  items to strike/undo, state surviving relaunch, rendering in Glass and themed conversations,
+  long-press delete, and a v6 export/restore round-trip after deleting the conversation that
+  restored its Pink theme and checked item. Test messages were removed and defaults restored.
 - **Link Previews** were verified in the simulator against real HTTPS links (GitHub, Apple):
   sending a link fetched title/description/OG image directly (no proxy) into `Documents/LinkPreviews`,
   rendered the preview card and linkified text, persisted across relaunch, and a v5
-  export/restore round-trip restored themes, active theme, preview metadata and images, and
-  deleted theme background files. Verify throttled/offline/timeout behavior and real dev-site
-  variations on a physical iPhone in TestFlight.
+  export/restore round-trip restored preview metadata and images. Verify throttled/offline/
+  timeout behavior and real dev-site variations on a physical iPhone in TestFlight.
 - **Privacy**: the only outbound network code is `Sources/Delivered/Links/LinkPreviewFetcher.swift`
   (HTTPS-only, private/local host rejection, no cookies/cache/credentials, 450 KB HTML /
   2.5 MB image caps); it runs only when Link Previews is on and a sent text contains a safe
   HTTPS link. Turn the toggle off for a fully offline app. App Privacy remains Data Not
   Collected (no developer server, no collection); the policy page discloses direct site
   requests for Link Previews.
-- Export format is now **v5** (v1–v4 still restore).
+- Export format is now **v6** (v1–v5 still restore; retired background/app-theme fields from older files are ignored).
 
 - **"A year ago today"** and **in-app lock** are intentionally not in v1 (use iOS's long-press →
   Require Face ID).

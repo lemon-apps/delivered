@@ -13,9 +13,6 @@ enum Library {
         for message in messages {
             context.delete(message)
         }
-        if let backgroundFileName = contact.background?.photoFileName {
-            BackgroundFiles.remove(backgroundFileName)
-        }
         context.delete(contact)
         try? context.save()
     }
