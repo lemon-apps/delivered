@@ -24,6 +24,7 @@ struct ContactEditorView: View {
     @Environment(\.modelContext) private var context
     @Environment(\.dismiss) private var dismiss
     @Environment(\.colorScheme) private var environmentScheme
+    @Environment(CustomThemeStore.self) private var customThemeStore
 
     let contact: Contact?
     var onCreated: ((Contact) -> Void)?
@@ -52,11 +53,14 @@ struct ContactEditorView: View {
         _mode = State(initialValue: existingEmoji.isEmpty ? .photo : .emoji)
         _draftEmoji = State(initialValue: existingEmoji.isEmpty ? "🙂" : existingEmoji)
         _draftColorID = State(initialValue: AvatarPalette.option(for: contact?.avatarColorID).id)
-        _draftThemeID = State(initialValue: contact?.theme.id ?? AppTheme.glass.id)
+        _draftThemeID = State(initialValue: AppTheme.storedID(for: contact?.themeID) ?? AppTheme.glassID)
     }
 
     private var draftTheme: AppTheme {
-        AppTheme.theme(id: draftThemeID)
+        if let custom = customThemeStore.theme(id: draftThemeID) {
+            return custom
+        }
+        return AppTheme.theme(id: draftThemeID)
     }
 
     private var baseScheme: ColorScheme {

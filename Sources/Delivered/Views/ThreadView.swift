@@ -14,6 +14,7 @@ struct ThreadView: View {
     @Environment(\.modelContext) private var context
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.colorScheme) private var systemColorScheme
+    @Environment(CustomThemeStore.self) private var customThemeStore
     @AppStorage(LinkPreviewSettings.enabledKey) private var linkPreviewsEnabled = LinkPreviewSettings.defaultEnabled
     @StateObject private var model = ThreadModel()
     @Query private var messages: [Message]
@@ -38,7 +39,12 @@ struct ThreadView: View {
 
     /// Each conversation wears its own theme; Glass (the iOS 26 look) when
     /// none has been chosen.
-    private var theme: AppTheme { contact.theme }
+    private var theme: AppTheme {
+        if let id = contact.themeID, let custom = customThemeStore.theme(id: id) {
+            return custom
+        }
+        return AppTheme.theme(id: contact.themeID)
+    }
 
     init(contact: Contact, focusMessageID: UUID? = nil) {
         self.contact = contact

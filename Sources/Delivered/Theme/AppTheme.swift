@@ -4,7 +4,7 @@ import UIKit
 /// An HSL colour, the way Ditto's themes define their three core colours.
 /// Keeping the HSL source lets us derive readable secondary text and tints
 /// the same way Ditto does.
-struct HSLColor: Hashable, Sendable {
+struct HSLColor: Hashable, Sendable, Codable {
     var h: Double
     var s: Double
     var l: Double
@@ -38,6 +38,40 @@ struct HSLColor: Hashable, Sendable {
         return 0.2126 * linear(c.r) + 0.7152 * linear(c.g) + 0.0722 * linear(c.b)
     }
 
+    init(h: Double, s: Double, l: Double) {
+        self.h = h
+        self.s = s
+        self.l = l
+    }
+
+    /// Builds HSL from a picked display colour (components 0...1).
+    init(red: Double, green: Double, blue: Double) {
+        let r = min(max(red, 0), 1)
+        let g = min(max(green, 0), 1)
+        let b = min(max(blue, 0), 1)
+        let maxValue = max(r, g, b)
+        let minValue = min(r, g, b)
+        let delta = maxValue - minValue
+        let lightness = (maxValue + minValue) / 2
+        var hue = 0.0
+        var saturation = 0.0
+        if delta > 0.0001 {
+            saturation = lightness > 0.5
+                ? delta / (2 - maxValue - minValue)
+                : delta / (maxValue + minValue)
+            switch maxValue {
+            case r:
+                hue = (g - b) / delta + (g < b ? 6 : 0)
+            case g:
+                hue = (b - r) / delta + 2
+            default:
+                hue = (r - g) / delta + 4
+            }
+            hue *= 60
+        }
+        self.init(h: hue, s: saturation * 100, l: lightness * 100)
+    }
+
     func lightened(_ amount: Double) -> HSLColor {
         HSLColor(h: h, s: s, l: min(100, l + amount))
     }
@@ -48,7 +82,7 @@ struct HSLColor: Hashable, Sendable {
 }
 
 /// The three colours every Ditto-style theme is built from.
-struct ThemeCore: Hashable, Sendable {
+struct ThemeCore: Hashable, Sendable, Codable {
     var background: HSLColor
     var text: HSLColor
     var primary: HSLColor
@@ -82,18 +116,22 @@ struct ThemeCore: Hashable, Sendable {
 /// colours (background, text, primary/bubble), a typeface, and a bundled
 /// wallpaper. Glass is Delivered's default iOS-glass look and uses no override.
 /// Themes are chosen per conversation in Edit Person.
-struct AppTheme: Identifiable, Hashable, Sendable {
-    let id: String
-    let name: String
-    let emoji: String
-    let fontChoice: ThemeFontChoice
+struct AppTheme: Identifiable, Hashable, Sendable, Codable {
+    var id: String
+    var name: String
+    var emoji: String
+    var fontChoice: ThemeFontChoice
     /// nil only for Glass, which keeps the app's original dynamic look.
-    let core: ThemeCore?
-    let backgroundImageName: String?
+    var core: ThemeCore?
+    /// A bundled wallpaper name from `ThemeImages`.
+    var backgroundImageName: String?
     /// How much the background colour softens the wallpaper.
-    let scrimOpacity: Double
+    var scrimOpacity: Double
+    /// A photo wallpaper stored in `ThemeWallpaperFiles`, used by custom themes.
+    var backgroundPhotoFileName: String? = nil
 
     var isGlass: Bool { core == nil }
+    var isCustom: Bool { id.hasPrefix(Self.customPrefix) }
     var isDark: Bool { (core?.background.luminance ?? 1) < 0.2 }
 
     // MARK: Colours
@@ -151,22 +189,27 @@ struct AppTheme: Identifiable, Hashable, Sendable {
     /// The wallpaper for the full-bleed conversation backdrop, if any.
     @MainActor
     var backgroundImage: UIImage? {
-        ThemeImages.image(named: backgroundImageName)
+        if let photo = backgroundPhotoFileName {
+            return ThemeWallpaperFiles.image(named: photo)
+        }
+        return ThemeImages.image(named: backgroundImageName)
     }
 
     var summary: String {
         guard !isGlass else { return "System font, blue bubbles, default backdrop" }
-        return "\(fontChoice.title) font, \(isDark ? "dark" : "light") background"
+        let origin = isCustom ? "custom" : "Ditto"
+        return "\(fontChoice.title) font, \(isDark ? "dark" : "light") background, \(origin)"
     }
 
     var accessibilitySummary: String {
         guard !isGlass else { return "iOS glass look" }
-        return "\(fontChoice.title) font, \(isDark ? "dark" : "light") colors"
+        return "\(isCustom ? "Custom theme. " : "")\(fontChoice.title) font, \(isDark ? "dark" : "light") colors"
     }
 
     // MARK: - Built-in themes
 
     static let glassID = "glass"
+    static let customPrefix = "custom."
     static let glass = AppTheme(
         id: glassID,
         name: "Glass",
@@ -338,16 +381,59 @@ struct AppTheme: Identifiable, Hashable, Sendable {
         ),
     ]
 
+    /// A built-in preset, or Glass for anything unknown.
     static func theme(id: String?) -> AppTheme {
         guard let id, let match = all.first(where: { $0.id == id }) else { return glass }
         return match
     }
 
+    /// Resolves a stored conversation theme id against custom themes first,
+    /// then the built-in presets, falling back to Glass.
+    @MainActor
+    static func resolved(id: String?) -> AppTheme {
+        guard let id, !id.isEmpty else { return glass }
+        if let custom = CustomThemeStore.shared.theme(id: id) {
+            return custom
+        }
+        return theme(id: id)
+    }
+
     /// What to store on a contact: nil for Glass (the default), otherwise a
-    /// recognized preset id.
+    /// recognized preset id or a custom theme id.
     static func storedID(for id: String?) -> String? {
-        let theme = theme(id: id)
-        return theme.isGlass ? nil : theme.id
+        guard let id, !id.isEmpty else { return nil }
+        if id == glassID || id == "builtin.glass" { return nil }
+        if id.hasPrefix(customPrefix), id.count > customPrefix.count { return id }
+        if let match = all.first(where: { $0.id == id }), !match.isGlass { return match.id }
+        return nil
+    }
+}
+
+/// The bundled wallpapers a custom theme can borrow, keyed by file name.
+struct ThemeWallpaperOption: Identifiable, Hashable, Sendable {
+    let id: String
+    let name: String
+}
+
+enum ThemeWallpapers {
+    static let all: [ThemeWallpaperOption] = [
+        .init(id: "pink", name: "Pink"),
+        .init(id: "kawaii", name: "Kawaii"),
+        .init(id: "mspaint", name: "MS Paint"),
+        .init(id: "sky", name: "Sky"),
+        .init(id: "motherboard", name: "Motherboard"),
+        .init(id: "ocean", name: "Ocean"),
+        .init(id: "galaxy", name: "Galaxy"),
+        .init(id: "forest", name: "Forest"),
+        .init(id: "clearsky", name: "Clear Sky"),
+        .init(id: "silenttorii", name: "Silent Torii"),
+        .init(id: "quiethorizon", name: "Quiet Horizon"),
+        .init(id: "thequest", name: "The Quest"),
+    ]
+
+    static func name(for id: String?) -> String? {
+        guard let id else { return nil }
+        return all.first(where: { $0.id == id })?.name
     }
 }
 

@@ -19,8 +19,9 @@ steps".
 | Mockups of the App Store page and full gallery | [`preview/`](preview/) |
 | Privacy manifest (`PrivacyInfo.xcprivacy`) | `Sources/Delivered/PrivacyInfo.xcprivacy` |
 | Conversation themes ported from Ditto (12 presets + Glass): per-conversation theme choice, bundled fonts and wallpapers | `Sources/Delivered/Theme/`, `Sources/Delivered/Resources/Fonts/`, `Sources/Delivered/Resources/Themes/` |
-| To-do `--` shorthand: checklist bubbles, persisted tap-to-strike state, export (v6) | `Sources/Delivered/Models/TodoList.swift`, `Sources/Delivered/Views/TodoBubble.swift` |
-| Optional Link Previews: OpenGraph metadata/image fetch, cached previews, export (v6) | `Sources/Delivered/Links/` |
+| Custom themes: builder (name, font, background/text/bubble colors, bundled or photo wallpaper), library + pencil edit/delete, wallpapers in `Documents/ThemeWallpapers` | `Sources/Delivered/Theme/ThemeBuilderView.swift`, `CustomThemeStore.swift`, `ThemeWallpaperFiles.swift` |
+| To-do `--` shorthand: checklist bubbles, persisted tap-to-strike state, Smart Punctuation dashes (`--`/`—`/`–`), export | `Sources/Delivered/Models/TodoList.swift`, `Sources/Delivered/Views/TodoBubble.swift` |
+| Optional Link Previews: OpenGraph metadata/image fetch, cached previews, export (v7) | `Sources/Delivered/Links/` |
 | Bundle ID | `io.github.lemon-apps.delivered` |
 | Code repo (public) | https://github.com/lemon-apps/delivered |
 
@@ -150,11 +151,23 @@ From [`listing.md`](listing.md):
   contrast (e.g. dark text on Ocean's teal bubbles, white on the rest), themed editor preview,
   cancellation discarding the draft, and resetting to Glass. No events, relays or theme network
   requests are used.
+- **Custom themes** were verified in the simulator: **+ New** in the picker opened the live
+  builder, seeded from the current look; created a theme with a name, Comfortaa, a ColorPicker
+  background change, a bundled wallpaper, then a photo from the Photos library (processed into
+  `Documents/ThemeWallpapers`); verified live preview and wallpaper-wash slider, **Create**
+  saved and selected it, **Done → Save** applied it to one conversation, relaunch persisted it,
+  the pencil reopened the builder with all values restored, renaming saved in place, deleting
+  returned the conversation to Glass and removed the wallpaper file, and a v7 export/restore
+  round-trip brought back the custom theme, its photo wallpaper and the conversation using it.
+  Test theme, conversation edits, wallpaper file and export zip were cleaned up afterwards.
 - **To-do `--` shorthand** was verified in the simulator: typing `-- item` lines with the
   software keyboard (Return adds a new line, arrow sends), sending as a checklist bubble, tapping
   items to strike/undo, state surviving relaunch, rendering in Glass and themed conversations,
   long-press delete, and a v6 export/restore round-trip after deleting the conversation that
-  restored its Pink theme and checked item. Test messages were removed and defaults restored.
+  restored its Pink theme and checked item. A physical-iPhone test exposed that iOS Smart
+  Punctuation turns typed `--` into an em dash; the parser now accepts `--`, `—` and `–` at the
+  start of each line (verified in the simulator with em-dash item lines). Test messages were
+  removed and defaults restored.
 - **Link Previews** were verified in the simulator against real HTTPS links (GitHub, Apple):
   sending a link fetched title/description/OG image directly (no proxy) into `Documents/LinkPreviews`,
   rendered the preview card and linkified text, persisted across relaunch, and a v5
@@ -166,7 +179,7 @@ From [`listing.md`](listing.md):
   HTTPS link. Turn the toggle off for a fully offline app. App Privacy remains Data Not
   Collected (no developer server, no collection); the policy page discloses direct site
   requests for Link Previews.
-- Export format is now **v6** (v1–v5 still restore; retired background/app-theme fields from older files are ignored).
+- Export format is now **v7** (v1–v6 still restore; retired background/app-theme fields from older files are ignored, and v7 adds `customThemes` and `themes/` wallpaper photos).
 
 - **"A year ago today"** and **in-app lock** are intentionally not in v1 (use iOS's long-press →
   Require Face ID).

@@ -27,11 +27,27 @@ struct TodoList: Equatable, Sendable {
 
         var parsed: [Item] = []
         for line in lines {
-            guard line.hasPrefix("--") else { return nil }
-            let body = line.dropFirst(2).trimmingCharacters(in: .whitespaces)
-            guard !body.isEmpty else { return nil }
+            guard let body = Self.itemText(from: line) else { return nil }
             parsed.append(Item(index: parsed.count, text: body))
         }
         items = parsed
+    }
+
+    /// Accepts the typed `--` shorthand and iOS Smart Punctuation's
+    /// substitutions for it (an em dash `—` or en dash `–`), so checklists
+    /// work with the real iPhone keyboard as well as pasted text.
+    private static func itemText(from line: String) -> String? {
+        let marker: String
+        if line.hasPrefix("--") {
+            marker = "--"
+        } else if line.hasPrefix("—") {
+            marker = "—"
+        } else if line.hasPrefix("–") {
+            marker = "–"
+        } else {
+            return nil
+        }
+        let body = line.dropFirst(marker.count).trimmingCharacters(in: .whitespaces)
+        return body.isEmpty ? nil : body
     }
 }

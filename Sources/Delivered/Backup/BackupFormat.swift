@@ -7,6 +7,8 @@ struct BackupFile: Codable {
     var version: Int
     var exportedAt: String
     var contacts: [BackupContact]
+    /// Custom Ditto-style themes created on this phone (v7+).
+    var customThemes: [AppTheme]? = nil
 }
 
 struct BackupContact: Codable {
@@ -75,6 +77,15 @@ enum MarkdownIndex {
         lines.append("\(backup.contacts.count) \(backup.contacts.count == 1 ? "person" : "people") · \(messageCount) \(messageCount == 1 ? "entry" : "entries")")
         lines.append("")
 
+        if let themes = backup.customThemes, !themes.isEmpty {
+            lines.append("## Custom themes")
+            lines.append("")
+            for theme in themes {
+                lines.append("- **\(theme.name)** — \(theme.summary)")
+            }
+            lines.append("")
+        }
+
         for contact in backup.contacts {
             lines.append("## \(contact.name)")
             lines.append("")
@@ -88,9 +99,10 @@ enum MarkdownIndex {
                 lines.append("")
             }
             if let themeID = contact.themeID, !themeID.isEmpty {
-                let theme = AppTheme.theme(id: themeID)
+                let theme = backup.customThemes?.first(where: { $0.id == themeID })
+                    ?? AppTheme.theme(id: themeID)
                 if !theme.isGlass {
-                    lines.append("Theme: \(theme.name) (\(theme.fontChoice.title))")
+                    lines.append("Theme: \(theme.name)\(theme.isCustom ? " (custom)" : "") (\(theme.fontChoice.title))")
                     lines.append("")
                 }
             }

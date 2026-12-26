@@ -69,6 +69,7 @@ struct ImportSummary {
 ///     photos/       contact photos, if any
 ///     images/       attached photos and GIFs
 ///     previews/     link preview images
+///     themes/       custom theme wallpaper photos
 ///
 /// Restoring is additive: it never deletes or overwrites what is already on
 /// the phone, matches by ID so importing twice changes nothing, and reports
@@ -79,9 +80,10 @@ enum BackupService {
     /// v2 adds photos and GIFs (`image` in export.json, files under `images/`).
     /// v3–v5 added per-thread backgrounds, live themes, app-wide themes and
     /// link previews. v6 stores each conversation's Ditto theme id (`themeID`)
-    /// and todo checklist state (`todoCompleted`); older v1–v5 files still
-    /// restore, ignoring the retired background/theme fields.
-    static let formatVersion = 6
+    /// and todo checklist state (`todoCompleted`). v7 adds custom themes and
+    /// their wallpapers (`customThemes`, `themes/`); older v1–v6 files still
+    /// restore, ignoring the retired background/app-theme fields.
+    static let formatVersion = 7
     static let oldestReadableVersion = 1
 
     // MARK: - Export
@@ -95,6 +97,7 @@ enum BackupService {
         var audioEntries: [ZipArchive.Entry] = []
         var imageEntries: [ZipArchive.Entry] = []
         var previewEntries: [ZipArchive.Entry] = []
+        var themeEntries: [ZipArchive.Entry] = []
 
         for contact in contacts {
             var photoPath: String?
@@ -162,16 +165,30 @@ enum BackupService {
                 photo: photoPath,
                 emoji: contact.avatarEmoji,
                 emojiColor: contact.avatarEmoji == nil ? nil : contact.avatarColorID,
-                themeID: AppTheme.storedID(for: contact.themeID),
+                themeID: {
+                    let current = AppTheme.resolved(id: contact.themeID)
+                    return current.isGlass ? nil : current.id
+                }(),
                 messages: exportedMessages
             ))
+        }
+
+        let customThemes = CustomThemeStore.shared.themes
+        var exportedWallpapers = Set<String>()
+        for theme in customThemes {
+            guard let fileName = theme.backgroundPhotoFileName,
+                  ThemeWallpaperFiles.isSafeFileName(fileName),
+                  exportedWallpapers.insert(fileName).inserted,
+                  let data = ThemeWallpaperFiles.data(for: fileName) else { continue }
+            themeEntries.append(.init(name: "themes/\(fileName)", data: data))
         }
 
         let manifest = BackupFile(
             format: formatName,
             version: formatVersion,
             exportedAt: isoString(from: exportedAt),
-            contacts: manifestContacts
+            contacts: manifestContacts,
+            customThemes: customThemes.isEmpty ? nil : customThemes
         )
 
         let encoder = JSONEncoder()
@@ -186,6 +203,7 @@ enum BackupService {
         entries.append(contentsOf: audioEntries)
         entries.append(contentsOf: imageEntries)
         entries.append(contentsOf: previewEntries)
+        entries.append(contentsOf: themeEntries)
 
         let archive = ZipArchive.makeArchive(entries: entries)
 
@@ -233,6 +251,9 @@ enum BackupService {
         try AudioFiles.prepareDirectory()
         try ImageFiles.prepareDirectory()
         try LinkPreviewFiles.prepareDirectory()
+        try ThemeWallpaperFiles.prepareDirectory()
+
+        restoreCustomThemes(from: manifest, entries: entries)
 
         for exportedContact in manifest.contacts {
             guard let contactID = UUID(uuidString: exportedContact.id),
@@ -394,6 +415,45 @@ enum BackupService {
     }
 
     // MARK: - Helpers
+
+    /// Restores custom themes additively before contacts so restored
+    /// conversations can resolve them. Missing wallpaper photos fall back to
+    /// the theme's solid background colour.
+    private static func restoreCustomThemes(
+        from manifest: BackupFile,
+        entries: [String: Data]
+    ) {
+        let store = CustomThemeStore.shared
+        for exported in manifest.customThemes ?? [] {
+            guard exported.isCustom,
+                  exported.core != nil,
+                  exported.id.count > AppTheme.customPrefix.count,
+                  store.theme(id: exported.id) == nil else { continue }
+
+            var theme = exported
+            if let photo = theme.backgroundPhotoFileName {
+                if let data = entries["themes/\(photo)"],
+                   ThemeWallpaperFiles.isSafeFileName(photo),
+                   ImageFiles.dimensions(for: data) != nil {
+                    let ext = ImageFiles.fileExtension(for: photo)
+                    var fileName = photo
+                    if ThemeWallpaperFiles.exists(fileName) {
+                        fileName = ThemeWallpaperFiles.newFileName(extension: ext)
+                    }
+                    let destination = ThemeWallpaperFiles.url(for: fileName)
+                    if (try? data.write(to: destination, options: .atomic)) != nil {
+                        ThemeWallpaperFiles.protect(destination)
+                        theme.backgroundPhotoFileName = fileName
+                    } else {
+                        theme.backgroundPhotoFileName = nil
+                    }
+                } else {
+                    theme.backgroundPhotoFileName = nil
+                }
+            }
+            store.restore(theme)
+        }
+    }
 
     private static func isOrderedBefore(_ a: Message, _ b: Message) -> Bool {
         if a.createdAt != b.createdAt { return a.createdAt < b.createdAt }

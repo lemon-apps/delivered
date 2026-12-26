@@ -37,9 +37,9 @@ WHAT YOU CAN DO
 • Find: search across your memos, transcripts, messages, names, and dates.
 • Gather: select memos and messages to copy their text and transcripts in order — ready to paste into another app — or delete them with a confirmation. Long-press any message, transcript, or photo to copy or delete that single item.
 • Keep people close: add a photo, or pick any emoji from the emoji keyboard with a background color, and pin the people you talk to most.
-• Make each conversation yours: give any thread its own theme — Glass (the default iOS glass look) or Ditto-style presets like Pink, Kawaii, MS Paint, Ocean, Galaxy, Forest, Sky, Motherboard, Clear Sky Vibes, Quiet Horizon, Silent Torii, and The Quest. Each theme changes the font, bubble color, text color, and wallpaper.
+• Make each conversation yours: give any thread its own theme — Glass (the default iOS glass look), Ditto-style presets like Pink, Kawaii, MS Paint, Ocean, Galaxy, Forest, Sky, Motherboard, Clear Sky Vibes, Quiet Horizon, Silent Torii, and The Quest, or a custom theme you build with your own font, background, text and bubble colors, and a bundled or photo wallpaper.
 • Preview links: when Link Previews is on, links you send show a card with a title, description, and image fetched directly from the website. Turn it off in Settings to send plain links with no network requests.
-• Back up: export everything as a readable file to Files, AirDrop, or your own backup, including your conversation themes, checklists, and link previews. Restore it on a new phone.
+• Back up: export everything as a readable file to Files, AirDrop, or your own backup, including your conversation themes, custom wallpapers, checklists, and link previews. Restore it on a new phone.
 
 QUIET BY DESIGN
 

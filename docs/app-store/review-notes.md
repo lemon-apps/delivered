@@ -27,7 +27,13 @@ How to test:
    (Inter, Comfortaa, Cherry Bomb One, Silkscreen, Nunito, Courier Prime, DM Sans, Merriweather,
    or Lora — all bundled), bubble color, text color, and full-bleed wallpaper. Tap a theme to
    preview it live and Done; Save writes it to that conversation only. Home, Settings, and other
-   threads stay Glass. Nothing is fetched; no events, relays, or downloads are involved.
+   threads stay Glass. Tap **+ New** in the picker to build a **custom theme** with the same
+   effects: a name, any bundled font, Background/Text/Bubbles color pickers, and a wallpaper
+   (None, a bundled scene, or a photo from the library with a Wallpaper wash slider). The
+   builder previews live; Create saves it right after Glass in the picker, where its pencil
+   edits or deletes it. Deleting a custom theme returns conversations using it to Glass. Custom
+   themes, their photo wallpapers, and all selections stay on this device and travel in Export
+   Everything. Nothing is fetched; no events, relays, or downloads are involved.
 2. Open the thread and tap the microphone button to record a voice memo. The first time, iOS asks
    for microphone permission. Tap the stop button to finish; the memo appears as a bubble.
 3. Tap play on a bubble to listen to a voice memo; tap again to pause, or tap/drag the waveform
@@ -57,8 +63,8 @@ How to test:
    saves. Calls/Siri/locking/backgrounding stop and save a partial memo labeled “Interrupted”.
 7. Tap the gear (Settings) at the top right of the main screen → Export Everything to create a
    zip backup via the system share sheet (includes audio, transcripts, messages, photos,
-   avatars, conversation themes, checklist state, link previews and their images); Restore from
-   Export brings it back. The
+   avatars, conversation themes, custom themes and their photo wallpapers, checklist state, link
+   previews and their images); Restore from Export brings it back. The
    Settings sheet also links to Support, Privacy Policy, and the Source Code on GitHub (opens
    Safari).
 8. Search at the top of the main screen finds words in transcripts, typed messages, names, and
@@ -74,9 +80,11 @@ How to test:
     short placeholder); Delete asks for confirmation before removing the selected items. Select
     All / Deselect All and Done are in the bar.
 11. To-do shorthand: type a message whose non-empty lines each start with `--` (for example
-    `-- Water the plants`, Return, `-- Call Mom`) and tap the send arrow. It appears as one
-    checklist bubble. Tap an item to strike it through; tap again to undo. The checked state
-    persists across relaunch and travels in Export Everything.
+    `-- Water the plants`, Return, `-- Call Mom`) and tap the send arrow. iPhone Smart
+    Punctuation may turn `--` into an em dash (`—`) or en dash (`–`) while typing; Delivered
+    accepts `--`, `—` and `–` at the start of each line, so the shorthand works with the real
+    keyboard. It appears as one checklist bubble. Tap an item to strike it through; tap again
+    to undo. The checked state persists across relaunch and travels in Export Everything.
 
 There is no server-side content, no user-generated content shared with others, and no way to
 contact or message other users. Photos, microphone audio and camera captures are processed

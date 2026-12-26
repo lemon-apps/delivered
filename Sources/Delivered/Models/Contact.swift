@@ -49,11 +49,6 @@ final class Contact {
 }
 
 extension Contact {
-    /// The conversation's theme, defaulting to Glass.
-    var theme: AppTheme {
-        AppTheme.theme(id: themeID)
-    }
-
     private static let minorWords: Set<String> = [
         "a", "an", "and", "at", "for", "in", "of", "on", "the", "to", "with",
     ]
