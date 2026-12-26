@@ -37,9 +37,11 @@ private struct ColorControls: Equatable {
 /// blur).
 struct BackgroundPickerView: View {
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.appTheme) private var theme
     @Binding private var draft: BackgroundDraft
     private let person: BackgroundPreviewPerson
     private let avatarHue: Double?
+    private let previewTheme: AppTheme?
 
     @State private var local: BackgroundDraft
     @State private var tab: BackgroundTab
@@ -48,9 +50,10 @@ struct BackgroundPickerView: View {
     @State private var isLoadingPhoto = false
     @State private var photoError: String?
 
-    init(draft: Binding<BackgroundDraft>, person: BackgroundPreviewPerson) {
+    init(draft: Binding<BackgroundDraft>, person: BackgroundPreviewPerson, previewTheme: AppTheme? = nil) {
         self._draft = draft
         self.person = person
+        self.previewTheme = previewTheme
         let initial = draft.wrappedValue
         self.avatarHue = AvatarHueMatch.hue(for: person)
         self._local = State(initialValue: initial)
@@ -120,7 +123,8 @@ struct BackgroundPickerView: View {
             background: local.background,
             stagedPhotoData: local.photoData,
             stagedPhotoID: local.photoID,
-            person: person
+            person: person,
+            previewTheme: previewTheme
         )
         .frame(height: 216)
         .clipShape(RoundedRectangle(cornerRadius: 28, style: .continuous))
@@ -167,7 +171,7 @@ struct BackgroundPickerView: View {
             }
 
             Text("Live looks pause when you leave the app and become still with Reduce Motion.")
-                .font(.footnote)
+                .themeFont(.footnote)
                 .foregroundStyle(.secondary)
                 .padding(.horizontal, 4)
                 .padding(.top, 2)
@@ -184,7 +188,7 @@ struct BackgroundPickerView: View {
                 ThreadBackgroundView(background: nil, animated: false)
 
                 Text("Default")
-                    .font(.subheadline.weight(.semibold))
+                    .themeFont(.subheadline, weight: .semibold)
                     .foregroundStyle(.primary)
                     .padding(.horizontal, 10)
                     .padding(.vertical, 5)
@@ -206,7 +210,7 @@ struct BackgroundPickerView: View {
                     Image(systemName: "checkmark.circle.fill")
                         .font(.system(size: 24, weight: .semibold))
                         .symbolRenderingMode(.palette)
-                        .foregroundStyle(.white, Palette.bubble)
+                        .foregroundStyle(.white, theme.bubbleChoice.base)
                         .shadow(color: .black.opacity(0.22), radius: 3, y: 1)
                         .padding(9)
                 }
@@ -233,7 +237,7 @@ struct BackgroundPickerView: View {
                 )
 
                 Text(effect.title)
-                    .font(.subheadline.weight(.semibold))
+                    .themeFont(.subheadline, weight: .semibold)
                     .foregroundStyle(.primary)
                     .padding(.horizontal, 10)
                     .padding(.vertical, 5)
@@ -255,14 +259,14 @@ struct BackgroundPickerView: View {
                     Image(systemName: "checkmark.circle.fill")
                         .font(.system(size: 24, weight: .semibold))
                         .symbolRenderingMode(.palette)
-                        .foregroundStyle(.white, Palette.bubble)
+                        .foregroundStyle(.white, theme.bubbleChoice.base)
                         .shadow(color: .black.opacity(0.22), radius: 3, y: 1)
                         .padding(9)
                 }
             }
             .overlay(alignment: .topLeading) {
                 Text(inSeason ? "Live · In season" : "Live")
-                    .font(.caption2.weight(.semibold))
+                    .themeFont(.caption2, weight: .semibold)
                     .foregroundStyle(.primary)
                     .padding(.horizontal, 8)
                     .padding(.vertical, 4)
@@ -287,13 +291,13 @@ struct BackgroundPickerView: View {
         VStack(alignment: .leading, spacing: 16) {
             HStack(alignment: .center, spacing: 8) {
                 Text("Color")
-                    .font(.subheadline.weight(.semibold))
+                    .themeFont(.subheadline, weight: .semibold)
                 Spacer(minLength: 8)
                 Button {
                     matchAvatar()
                 } label: {
                     Label("Match Avatar", systemImage: "eyedropper")
-                        .font(.caption.weight(.semibold))
+                        .themeFont(.caption, weight: .semibold)
                         .foregroundStyle(.primary)
                         .padding(.horizontal, 10)
                         .padding(.vertical, 6)
@@ -352,11 +356,11 @@ struct BackgroundPickerView: View {
         VStack(alignment: .leading, spacing: 4) {
             HStack {
                 Text(title)
-                    .font(.caption.weight(.semibold))
+                    .themeFont(.caption, weight: .semibold)
                     .foregroundStyle(.secondary)
                 Spacer()
                 Text(valueLabel)
-                    .font(.caption.weight(.medium))
+                    .themeFont(.caption, weight: .medium)
                     .foregroundStyle(.secondary)
             }
             Slider(value: value, in: 0...1)
@@ -405,7 +409,7 @@ struct BackgroundPickerView: View {
                     Button("Remove Photo", role: .destructive) {
                         removePhoto()
                     }
-                    .font(.subheadline)
+                    .themeFont(.subheadline)
                     .buttonStyle(.plain)
                 } else {
                     PhotosPicker(selection: $photoItem, matching: .images, photoLibrary: .shared()) {
@@ -416,7 +420,7 @@ struct BackgroundPickerView: View {
                     .tint(.primary)
 
                     Text("Pick a photo from your library. It stays on this iPhone.")
-                        .font(.footnote)
+                        .themeFont(.footnote)
                         .foregroundStyle(.secondary)
                         .multilineTextAlignment(.center)
                 }
@@ -425,14 +429,14 @@ struct BackgroundPickerView: View {
                     HStack(spacing: 8) {
                         ProgressView()
                         Text("Loading photo…")
-                            .font(.subheadline)
+                            .themeFont(.subheadline)
                             .foregroundStyle(.secondary)
                     }
                 }
 
                 if let photoError {
                     Text(photoError)
-                        .font(.footnote)
+                        .themeFont(.footnote)
                         .foregroundStyle(.red)
                         .multilineTextAlignment(.center)
                 }

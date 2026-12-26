@@ -21,17 +21,21 @@ enum BackupError: LocalizedError {
 struct ImportSummary {
     var contactsAdded = 0
     var messagesAdded = 0
+    var themesAdded = 0
     var alreadyPresent = 0
     var skippedMissingAudio = 0
     var skippedMissingImages = 0
     var skippedInvalid = 0
 
     var title: String {
-        contactsAdded == 0 && messagesAdded == 0 ? "Nothing New" : "Restore Complete"
+        contactsAdded == 0 && messagesAdded == 0 && themesAdded == 0 ? "Nothing New" : "Restore Complete"
     }
 
     var message: String {
         var parts: [String] = []
+        if themesAdded > 0 {
+            parts.append("\(themesAdded) \(themesAdded == 1 ? "theme" : "themes")")
+        }
         if contactsAdded > 0 {
             parts.append("\(contactsAdded) \(contactsAdded == 1 ? "person" : "people")")
         }
@@ -67,6 +71,8 @@ struct ImportSummary {
 ///     index.md      the same thing in readable Markdown
 ///     audio/        every voice memo (.m4a)
 ///     photos/       contact photos, if any
+///     backgrounds/  background photos (themes and older per-thread data)
+///     previews/     link preview images
 ///
 /// Restoring is additive: it never deletes or overwrites what is already on
 /// the phone, matches by ID so importing twice changes nothing, and reports
@@ -77,8 +83,10 @@ enum BackupService {
     /// v2 adds photos and GIFs (`image` in export.json, files under `images/`).
     /// v3 adds per-thread backgrounds (`background`, plus `backgrounds/` files
     /// for custom photos). v4 simplifies the color background to hue, gradient
-    /// and tone. Older v1–v3 exports still restore.
-    static let formatVersion = 4
+    /// and tone. v5 adds app themes (`themes` and `activeThemeID`, with theme
+    /// background photos under `backgrounds/`) and link previews (`linkPreview`
+    /// and `previews/`). Older v1–v4 exports still restore.
+    static let formatVersion = 5
     static let oldestReadableVersion = 1
 
     // MARK: - Export
@@ -92,6 +100,8 @@ enum BackupService {
         var audioEntries: [ZipArchive.Entry] = []
         var imageEntries: [ZipArchive.Entry] = []
         var backgroundEntries: [ZipArchive.Entry] = []
+        var previewEntries: [ZipArchive.Entry] = []
+        var backgroundFileNames = Set<String>()
 
         for contact in contacts {
             var photoPath: String?
@@ -107,7 +117,9 @@ enum BackupService {
                let data = BackgroundFiles.data(for: fileName) {
                 let path = "backgrounds/\(fileName)"
                 backgroundPhotoPath = path
-                backgroundEntries.append(.init(name: path, data: data))
+                if backgroundFileNames.insert(fileName).inserted {
+                    backgroundEntries.append(.init(name: path, data: data))
+                }
             }
 
             let ordered = (contact.messages ?? []).sorted(by: isOrderedBefore)
@@ -131,6 +143,17 @@ enum BackupService {
                         imageEntries.append(.init(name: path, data: data))
                     }
                 }
+                var exportedPreview = message.linkPreview
+                var previewImagePath: String?
+                if let preview = exportedPreview, let fileName = preview.imageFileName {
+                    if let data = LinkPreviewFiles.data(for: fileName) {
+                        let path = "previews/\(fileName)"
+                        previewImagePath = path
+                        previewEntries.append(.init(name: path, data: data))
+                    } else {
+                        exportedPreview?.imageFileName = nil
+                    }
+                }
                 exportedMessages.append(BackupMessage(
                     id: message.id.uuidString,
                     createdAt: isoString(from: message.createdAt),
@@ -139,7 +162,9 @@ enum BackupService {
                     audio: audioPath,
                     duration: message.duration,
                     wasInterrupted: message.wasInterrupted,
-                    image: imagePath
+                    image: imagePath,
+                    linkPreview: exportedPreview,
+                    linkPreviewImage: previewImagePath
                 ))
             }
 
@@ -157,11 +182,24 @@ enum BackupService {
             ))
         }
 
+        let themeStore = ThemeStore.shared
+        let exportedThemes = themeStore.customThemes
+        for theme in exportedThemes {
+            guard let background = theme.background, background.kind == .photo,
+                  let fileName = background.photoFileName,
+                  let data = BackgroundFiles.data(for: fileName) else { continue }
+            if backgroundFileNames.insert(fileName).inserted {
+                backgroundEntries.append(.init(name: "backgrounds/\(fileName)", data: data))
+            }
+        }
+
         let manifest = BackupFile(
             format: formatName,
             version: formatVersion,
             exportedAt: isoString(from: exportedAt),
-            contacts: manifestContacts
+            contacts: manifestContacts,
+            themes: exportedThemes.isEmpty ? nil : exportedThemes,
+            activeThemeID: themeStore.activeThemeID
         )
 
         let encoder = JSONEncoder()
@@ -175,6 +213,7 @@ enum BackupService {
         entries.append(contentsOf: photoEntries)
         entries.append(contentsOf: audioEntries)
         entries.append(contentsOf: imageEntries)
+        entries.append(contentsOf: previewEntries)
         entries.append(contentsOf: backgroundEntries)
 
         let archive = ZipArchive.makeArchive(entries: entries)
@@ -223,6 +262,9 @@ enum BackupService {
         try AudioFiles.prepareDirectory()
         try ImageFiles.prepareDirectory()
         try BackgroundFiles.prepareDirectory()
+        try LinkPreviewFiles.prepareDirectory()
+
+        restoreThemes(from: manifest, entries: entries, summary: &summary)
 
         for exportedContact in manifest.contacts {
             guard let contactID = UUID(uuidString: exportedContact.id),
@@ -331,6 +373,29 @@ enum BackupService {
                     continue
                 }
 
+                var restoredPreview: LinkPreview?
+                if var preview = exportedMessage.linkPreview,
+                   let previewURL = URL(string: preview.url),
+                   LinkPreviewExtractor.isSafeRemoteURL(previewURL) {
+                    preview.imageFileName = nil
+                    if let imagePath = exportedMessage.linkPreviewImage,
+                       let previewData = entries[imagePath],
+                       ImageFiles.dimensions(for: previewData) != nil {
+                        let candidate = URL(fileURLWithPath: imagePath).lastPathComponent
+                        let ext = ImageFiles.fileExtension(for: candidate)
+                        let supported = ["jpg", "jpeg", "png"].contains(ext)
+                        let fileName = (isSafeFileName(candidate) && supported)
+                            ? candidate
+                            : LinkPreviewFiles.newFileName()
+                        let destination = LinkPreviewFiles.url(for: fileName)
+                        if (try? previewData.write(to: destination, options: .atomic)) != nil {
+                            LinkPreviewFiles.protect(destination)
+                            preview.imageFileName = fileName
+                        }
+                    }
+                    restoredPreview = preview
+                }
+
                 let message = Message(
                     audioFileName: audioFileName,
                     duration: exportedMessage.duration,
@@ -344,6 +409,7 @@ enum BackupService {
                     contact: contact
                 )
                 message.id = messageID
+                message.linkPreview = restoredPreview
                 context.insert(message)
                 messageIDs.insert(messageID)
                 summary.messagesAdded += 1
@@ -395,6 +461,57 @@ enum BackupService {
         BackgroundFiles.protect(destination)
         background.photoFileName = fileName
         return background
+    }
+
+    /// Restores custom themes additively: existing themes are left untouched,
+    /// missing photo backgrounds are copied into Backgrounds/ first, and an
+    /// exported active theme is adopted only when this phone is still on Glass.
+    private static func restoreThemes(
+        from manifest: BackupFile,
+        entries: [String: Data],
+        summary: inout ImportSummary
+    ) {
+        let store = ThemeStore.shared
+        for exported in manifest.themes ?? [] {
+            guard !exported.isBuiltIn, !exported.id.isEmpty else { continue }
+            if store.theme(id: exported.id) != nil { continue }
+
+            var theme = exported
+            if var background = theme.background, background.kind == .photo {
+                if let fileName = background.photoFileName,
+                   let data = entries["backgrounds/\(fileName)"],
+                   ImageFiles.dimensions(for: data) != nil {
+                    let destination = BackgroundFiles.url(for: fileName)
+                    if BackgroundFiles.isSafeFileName(fileName), !BackgroundFiles.exists(fileName) {
+                        do {
+                            try data.write(to: destination, options: .atomic)
+                            BackgroundFiles.protect(destination)
+                        } catch {
+                            background = .photo(fileName: nil, dim: background.photoDim, blur: background.photoBlur)
+                        }
+                    } else if !BackgroundFiles.isSafeFileName(fileName) {
+                        let newName = BackgroundFiles.newFileName()
+                        let newDestination = BackgroundFiles.url(for: newName)
+                        if let _ = try? data.write(to: newDestination, options: .atomic) {
+                            BackgroundFiles.protect(newDestination)
+                            background.photoFileName = newName
+                        } else {
+                            background = .photo(fileName: nil, dim: background.photoDim, blur: background.photoBlur)
+                        }
+                    }
+                    theme.background = background
+                } else {
+                    // Missing or unreadable image: keep the theme, drop to default backdrop.
+                    theme.background = nil
+                }
+            }
+            store.restoreCustomTheme(theme)
+            summary.themesAdded += 1
+        }
+
+        if let active = manifest.activeThemeID {
+            store.adoptRestoredActiveThemeIfDefault(active)
+        }
     }
 
     private static func isOrderedBefore(_ a: Message, _ b: Message) -> Bool {

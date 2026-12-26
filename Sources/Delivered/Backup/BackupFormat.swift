@@ -7,6 +7,10 @@ struct BackupFile: Codable {
     var version: Int
     var exportedAt: String
     var contacts: [BackupContact]
+    /// Custom themes saved on the phone (v5+). Older exports decode these as nil.
+    var themes: [AppTheme]? = nil
+    /// Which theme was active when exported (v5+).
+    var activeThemeID: String? = nil
 }
 
 struct BackupContact: Codable {
@@ -38,6 +42,10 @@ struct BackupMessage: Codable {
     var wasInterrupted: Bool
     /// e.g. "images/<id>.jpg" or "images/<id>.gif", or nil when there is no picture.
     var image: String?
+    /// OpenGraph preview for the first link in a typed message (v5+).
+    var linkPreview: LinkPreview? = nil
+    /// e.g. "previews/<id>.jpg" for the preview image.
+    var linkPreviewImage: String? = nil
 }
 
 /// ISO-8601 with milliseconds, in UTC. Falls back to plain ISO-8601 when reading.
@@ -70,6 +78,15 @@ enum MarkdownIndex {
         lines.append("")
         lines.append("\(backup.contacts.count) \(backup.contacts.count == 1 ? "person" : "people") · \(messageCount) \(messageCount == 1 ? "entry" : "entries")")
         lines.append("")
+
+        if let themes = backup.themes, !themes.isEmpty {
+            lines.append("## Themes")
+            lines.append("")
+            for theme in themes {
+                lines.append("- **\(theme.name)** — \(theme.summary)")
+            }
+            lines.append("")
+        }
 
         for contact in backup.contacts {
             lines.append("## \(contact.name)")
@@ -113,6 +130,10 @@ enum MarkdownIndex {
                 } else if let text = message.text {
                     let flat = text.replacingOccurrences(of: "\n", with: "\n  ")
                     lines.append("- **\(when)** — Message: \(flat)")
+                    if let preview = message.linkPreview {
+                        let title = preview.title.map { " \($0) —" } ?? ""
+                        lines.append("  Link preview:\(title) \(preview.url)")
+                    }
                 }
             }
             lines.append("")

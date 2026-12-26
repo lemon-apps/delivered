@@ -18,7 +18,8 @@ steps".
 | App Store screenshots, 6.9-inch iPhone, 1320×2868 | [`screenshots/`](screenshots/) |
 | Mockups of the App Store page and full gallery | [`preview/`](preview/) |
 | Privacy manifest (`PrivacyInfo.xcprivacy`) | `Sources/Delivered/PrivacyInfo.xcprivacy` |
-| Per-thread backgrounds: custom colors, live Canvas looks, photo backgrounds (v4 export) | `Sources/Delivered/Backgrounds/` |
+| Themes (fonts, bubble colors, backgrounds), presets and My Themes (v5 export) | `Sources/Delivered/Theme/`, `Sources/Delivered/Backgrounds/`, `Sources/Delivered/Resources/Fonts/` |
+| Optional Link Previews: OpenGraph metadata/image fetch, cached previews, export (v5) | `Sources/Delivered/Links/` |
 | Bundle ID | `io.github.lemon-apps.delivered` |
 | Code repo (public) | https://github.com/lemon-apps/delivered |
 
@@ -140,14 +141,24 @@ From [`listing.md`](listing.md):
   still readable (an unfinalized m4a may be discarded).
 - **Source** is public at https://github.com/lemon-apps/delivered and is linked from Settings →
   Source Code; the site/support page links to it as well.
-- **Backgrounds** (Edit Person → the Background row; the whole sheet previews the backdrop live)
-  were verified in the simulator: the Looks grid (Default, Snowfall, Starfield, Aurora, Rain —
-  light and dark, with seasonal ordering in December), the Color controls (Hue, Gradient Flat →
-  Rich, Light ↔ Dark, Match Avatar), photo backgrounds with Dim/Blur, photo replacement and
-  cleanup on remove, cancel/delete cleanup, Reduce Motion still frames, shooting stars in
-  Starfield, and v4 export/restore round-trips including the `backgrounds/` photo plus v3 import.
-  Live looks render at up to 60 fps with batched Canvas draws and no per-frame filters; verify
-  frame-rate feel and battery on a physical iPhone in TestFlight. Export format is now **v4**
-  (v1–v3 still restore).
+- **Themes** were verified in the simulator: all nine presets (Glass, Snowfall, Midnight, Aurora,
+  Rain, Linen, Blush, Sunset, Graphite), bundled fonts loading (Lora, Playfair Display, DM Sans,
+  Caveat) with Dynamic Type scaling, the live full-sheet Theme editor (Name, Font, Bubble Color,
+  Background picker, sample thread), creating/editing/deleting custom themes, photo-background
+  theme file copy/cleanup, and live updates across Home, Thread, Settings and Edit Person.
+- **Link Previews** were verified in the simulator against real HTTPS links (GitHub, Apple):
+  sending a link fetched title/description/OG image directly (no proxy) into `Documents/LinkPreviews`,
+  rendered the preview card and linkified text, persisted across relaunch, and a v5
+  export/restore round-trip restored themes, active theme, preview metadata and images, and
+  deleted theme background files. Verify throttled/offline/timeout behavior and real dev-site
+  variations on a physical iPhone in TestFlight.
+- **Privacy**: the only outbound network code is `Sources/Delivered/Links/LinkPreviewFetcher.swift`
+  (HTTPS-only, private/local host rejection, no cookies/cache/credentials, 450 KB HTML /
+  2.5 MB image caps); it runs only when Link Previews is on and a sent text contains a safe
+  HTTPS link. Turn the toggle off for a fully offline app. App Privacy remains Data Not
+  Collected (no developer server, no collection); the policy page discloses direct site
+  requests for Link Previews.
+- Export format is now **v5** (v1–v4 still restore).
+
 - **"A year ago today"** and **in-app lock** are intentionally not in v1 (use iOS's long-press →
   Require Face ID).

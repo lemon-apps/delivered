@@ -19,6 +19,14 @@ struct ThreadBackgroundPreview: View {
     var stagedPhotoID: UUID?
     let person: BackgroundPreviewPerson
     var showsChangePill = false
+    /// When false the sample thread floats directly over a parent's backdrop
+    /// (used by the live Theme editor) instead of drawing its own miniature.
+    var showsBackdrop = true
+    /// The theme this miniature should wear (font, bubble, default glow).
+    /// Defaults to the app's active theme.
+    var previewTheme: AppTheme? = nil
+
+    @Environment(\.appTheme) private var environmentTheme
 
     private var displayName: String {
         let trimmed = person.name.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -33,14 +41,16 @@ struct ThreadBackgroundPreview: View {
 
     var body: some View {
         ZStack(alignment: .topTrailing) {
-            ThreadBackgroundView(
-                background: background,
-                stagedPhotoData: stagedPhotoData,
-                stagedPhotoID: stagedPhotoID,
-                animated: true,
-                densityScale: 0.55,
-                maxFPS: 20
-            )
+            if showsBackdrop {
+                ThreadBackgroundView(
+                    background: background,
+                    stagedPhotoData: stagedPhotoData,
+                    stagedPhotoID: stagedPhotoID,
+                    animated: false,
+                    densityScale: 0.55,
+                    maxFPS: 60
+                )
+            }
 
             VStack(spacing: 0) {
                 VStack(spacing: 2) {
@@ -56,7 +66,7 @@ struct ThreadBackgroundPreview: View {
 
                     HStack(spacing: 2) {
                         Text(displayName)
-                            .font(.caption2.weight(.semibold))
+                            .themeFont(.caption2, weight: .semibold)
                             .lineLimit(1)
                         Image(systemName: "chevron.right")
                             .font(.system(size: 7, weight: .bold))
@@ -74,7 +84,7 @@ struct ThreadBackgroundPreview: View {
                 HStack {
                     Spacer(minLength: 44)
                     Text("Thinking of you.")
-                        .font(.footnote.weight(.medium))
+                        .themeFont(.footnote, weight: .medium)
                         .foregroundStyle(Palette.onBubble)
                         .padding(.horizontal, 11)
                         .padding(.vertical, 7)
@@ -93,7 +103,7 @@ struct ThreadBackgroundPreview: View {
 
                     HStack(spacing: 0) {
                         Text("Message")
-                            .font(.caption)
+                            .themeFont(.caption)
                             .foregroundStyle(.secondary)
                         Spacer(minLength: 0)
                         Image(systemName: "mic")
@@ -113,7 +123,7 @@ struct ThreadBackgroundPreview: View {
                     Image(systemName: "paintbrush.fill")
                         .font(.system(size: 9, weight: .semibold))
                     Text("Change")
-                        .font(.caption2.weight(.semibold))
+                        .themeFont(.caption2, weight: .semibold)
                 }
                 .foregroundStyle(.primary)
                 .padding(.horizontal, 8)
@@ -123,6 +133,8 @@ struct ThreadBackgroundPreview: View {
             }
         }
         .contentShape(RoundedRectangle(cornerRadius: 26, style: .continuous))
+        .environment(\.appTheme, previewTheme ?? environmentTheme)
+        .environment(\.font, (previewTheme ?? environmentTheme).fontChoice.font(.body))
     }
 }
 

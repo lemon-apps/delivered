@@ -11,10 +11,10 @@ struct ContactRow: View {
 
             VStack(alignment: .leading, spacing: 3) {
                 Text(contact.name)
-                    .font(.body.weight(.semibold))
+                    .themeFont(.body, weight: .semibold)
                     .lineLimit(1)
                 Text(contact.previewText)
-                    .font(.subheadline)
+                    .themeFont(.subheadline)
                     .foregroundStyle(.secondary)
                     .lineLimit(1)
             }
@@ -44,7 +44,7 @@ struct ContactRow: View {
                 Text(date, format: .dateTime.month(.abbreviated).day())
             }
         }
-        .font(.caption)
+        .themeFont(.caption)
         .foregroundStyle(.secondary)
     }
 }

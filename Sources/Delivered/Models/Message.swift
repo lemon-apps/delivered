@@ -24,6 +24,9 @@ final class Message {
     /// True when a call, Siri, or locking stopped the recording early (Milestone 9).
     var wasInterrupted: Bool = false
 
+    /// JSON-encoded `LinkPreview` for the first link in a typed message.
+    var linkPreviewData: Data? = nil
+
     /// File name inside Documents/Images for a photo or GIF; nil otherwise.
     var imageFileName: String?
     /// Pixel dimensions of the photo or GIF, for steady layout before it loads.

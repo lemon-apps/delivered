@@ -5,6 +5,7 @@ import SwiftUI
 /// Pull down to search across every thread by words or date.
 struct ContactsListView: View {
     @Environment(\.modelContext) private var context
+    @Environment(\.appTheme) private var theme
     @Query private var contacts: [Contact]
 
     @State private var path: [ThreadRoute] = []
@@ -24,7 +25,10 @@ struct ContactsListView: View {
                     list
                 }
             }
-            .background(DeliveredBackground())
+            .background {
+                ThemeBackdropView()
+                    .ignoresSafeArea()
+            }
             .overlay(alignment: .bottomTrailing) {
                 if !contacts.isEmpty, trimmedQuery.isEmpty {
                     Button {
@@ -105,10 +109,10 @@ struct ContactsListView: View {
             if results.isEmpty {
                 VStack(spacing: 8) {
                     Text("No matches.")
-                        .font(.body.weight(.medium))
+                        .themeFont(.body, weight: .medium)
                         .foregroundStyle(.secondary)
                     Text("Try a word or a date, like “December 23”.")
-                        .font(.subheadline)
+                        .themeFont(.subheadline)
                         .foregroundStyle(.tertiary)
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -141,24 +145,24 @@ struct ContactsListView: View {
             VStack(spacing: 14) {
                 Image(systemName: "bubble.left.and.bubble.right")
                     .font(.system(size: 42, weight: .regular))
-                    .foregroundStyle(Palette.bubble)
+                    .foregroundStyle(theme.bubbleChoice.base)
                     .symbolRenderingMode(.hierarchical)
 
                 Text("Who do you want to talk to?")
-                    .font(.title3.weight(.semibold))
+                    .themeFont(.title3, weight: .semibold)
                     .foregroundStyle(.primary)
 
                 Text("Add someone by name or photo. Nothing leaves this iPhone.")
-                    .font(.footnote)
+                    .themeFont(.footnote)
                     .foregroundStyle(.secondary)
 
                 Label("New Person", systemImage: "plus")
-                    .font(.subheadline.weight(.semibold))
+                    .themeFont(.subheadline, weight: .semibold)
                     .foregroundStyle(.primary)
                     .padding(.horizontal, 18)
                     .padding(.vertical, 10)
                     .glassEffect(
-                        .regular.tint(Palette.bubble.opacity(0.22)),
+                        .regular.tint(theme.bubbleChoice.base.opacity(0.22)),
                         in: .capsule
                     )
                     .padding(.top, 4)

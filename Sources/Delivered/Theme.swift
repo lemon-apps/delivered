@@ -31,11 +31,15 @@ struct BubbleShape: Shape {
     }
 }
 
-/// A blue sent bubble with a soft top sheen and a thin glass-like rim.
+/// A sent bubble in the active theme's bubble colour, with a soft top sheen
+/// and a thin glass-like rim.
 struct BubbleBackground: View {
+    @Environment(\.appTheme) private var theme
+
     var body: some View {
+        let bubble = theme.bubbleChoice
         BubbleShape()
-            .fill(Palette.bubbleGradient)
+            .fill(bubble.gradient)
             .overlay {
                 BubbleShape()
                     .fill(
@@ -50,22 +54,25 @@ struct BubbleBackground: View {
                 BubbleShape()
                     .stroke(.white.opacity(0.24), lineWidth: 0.7)
             }
-            .shadow(color: Palette.bubbleDeep.opacity(0.28), radius: 8, y: 3)
+            .shadow(color: bubble.deep.opacity(0.28), radius: 8, y: 3)
     }
 }
 
 /// Calm tinted backdrop behind the content so floating glass has colour to
-/// pick up in both light and dark mode.
+/// pick up in both light and dark mode. Its glow follows the theme's bubble
+/// colour — the default blue theme reproduces the original app exactly.
 struct DeliveredBackground: View {
     @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.appTheme) private var theme
 
     var body: some View {
+        let bubble = theme.bubbleChoice
         ZStack {
             Color(.systemBackground)
             RadialGradient(
                 colors: [
-                    Palette.bubble.opacity(colorScheme == .dark ? 0.30 : 0.16),
-                    Palette.sky.opacity(colorScheme == .dark ? 0.09 : 0.06),
+                    bubble.base.opacity(colorScheme == .dark ? 0.30 : 0.16),
+                    bubble.light.opacity(colorScheme == .dark ? 0.09 : 0.06),
                     .clear,
                 ],
                 center: UnitPoint(x: 0.88, y: 0.06),
@@ -74,7 +81,7 @@ struct DeliveredBackground: View {
             )
             RadialGradient(
                 colors: [
-                    Palette.bubbleDeep.opacity(colorScheme == .dark ? 0.26 : 0.10),
+                    bubble.deep.opacity(colorScheme == .dark ? 0.26 : 0.10),
                     .clear,
                 ],
                 center: UnitPoint(x: 0.05, y: 0.96),
@@ -83,6 +90,18 @@ struct DeliveredBackground: View {
             )
         }
         .ignoresSafeArea()
+    }
+}
+
+/// The app-wide theme background, ready to use as a `.background` on any
+/// screen or sheet. `nil` in the active theme means the bubble-tinted default.
+struct ThemeBackdropView: View {
+    @Environment(\.appTheme) private var theme
+    var animated = true
+
+    var body: some View {
+        ThreadBackgroundView(background: theme.background, animated: animated)
+            .ignoresSafeArea()
     }
 }
 

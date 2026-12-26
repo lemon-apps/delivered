@@ -13,6 +13,8 @@ struct ThreadView: View {
 
     @Environment(\.modelContext) private var context
     @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.appTheme) private var theme
+    @AppStorage(LinkPreviewSettings.enabledKey) private var linkPreviewsEnabled = LinkPreviewSettings.defaultEnabled
     @StateObject private var model = ThreadModel()
     @Query private var messages: [Message]
     @State private var showingContactEditor = false
@@ -47,7 +49,7 @@ struct ThreadView: View {
     var body: some View {
         messageList
             .background {
-                ThreadBackgroundView(background: contact.background)
+                ThemeBackdropView()
                     .ignoresSafeArea()
             }
             .navigationTitle("")
@@ -90,7 +92,7 @@ struct ThreadView: View {
             .overlay(alignment: .bottom) {
                 if let toastMessage {
                     Label(toastMessage, systemImage: "checkmark.circle.fill")
-                        .font(.subheadline.weight(.semibold))
+                        .themeFont(.subheadline, weight: .semibold)
                         .padding(.horizontal, 16)
                         .padding(.vertical, 10)
                         .glassEffect(.regular, in: .capsule)
@@ -180,7 +182,7 @@ struct ThreadView: View {
 
                 HStack(spacing: 3) {
                     Text(contact.name)
-                        .font(.caption.weight(.semibold))
+                        .themeFont(.caption, weight: .semibold)
                         .lineLimit(1)
                     Image(systemName: "chevron.right")
                         .font(.system(size: 9, weight: .bold))
@@ -241,7 +243,7 @@ struct ThreadView: View {
                                     .overlay {
                                         if !isSelecting, message.id == focusMessageID {
                                             RoundedRectangle(cornerRadius: 22, style: .continuous)
-                                                .stroke(Palette.bubble.opacity(0.6), lineWidth: 2)
+                                                .stroke(theme.bubbleChoice.base.opacity(0.6), lineWidth: 2)
                                         }
                                     }
                             }
@@ -270,9 +272,19 @@ struct ThreadView: View {
                     withAnimation(.easeInOut(duration: 0.2)) {
                         proxy.scrollTo(focusMessageID, anchor: .center)
                     }
+                } else if !messages.isEmpty {
+                    // Once layout (and any font/metrics) has settled, make sure
+                    // the newest bubble — including a link preview card — is
+                    // fully above the floating composer.
+                    try? await Task.sleep(for: .milliseconds(450))
+                    scrollToNewest(proxy)
                 }
             }
             .onChange(of: messages.count) { _, _ in
+                scrollToNewest(proxy)
+            }
+            .onChange(of: messages.map(\.linkPreviewData)) { _, _ in
+                // A fetched link preview makes the newest bubble taller.
                 scrollToNewest(proxy)
             }
             .onChange(of: draft) { _, _ in
@@ -333,6 +345,7 @@ struct ThreadView: View {
             TextBubble(
                 message: message,
                 text: text,
+                linkPreview: message.linkPreview,
                 onCopy: {
                     copyTextContent(of: message, confirmation: "Copied message")
                 },
@@ -380,7 +393,7 @@ struct ThreadView: View {
                 onDelete: {
                     pendingDelete = message
                 },
-                floatsOverBackground: contact.background != nil
+                floatsOverBackground: theme.background != nil
             )
         }
     }
@@ -415,7 +428,7 @@ struct ThreadView: View {
 
     @ViewBuilder
     private var emptyState: some View {
-        if contact.background == nil {
+        if theme.background == nil {
             emptyStateContent
                 .padding(.horizontal, 32)
                 .padding(.top, 160)
@@ -432,10 +445,10 @@ struct ThreadView: View {
     private var emptyStateContent: some View {
         VStack(spacing: 8) {
             Text("Say it out loud.")
-                .font(.title3.weight(.medium))
+                .themeFont(.title3, weight: .medium)
                 .foregroundStyle(.secondary)
             Text("Record a voice memo, type a message, or add a photo.")
-                .font(.subheadline)
+                .themeFont(.subheadline)
                 .foregroundStyle(.tertiary)
                 .multilineTextAlignment(.center)
         }
@@ -444,13 +457,13 @@ struct ThreadView: View {
 
     @ViewBuilder
     private var selectionTitleView: some View {
-        if contact.background == nil {
+        if theme.background == nil {
             Text(selectionTitle)
-                .font(.headline)
+                .themeFont(.headline)
                 .lineLimit(1)
         } else {
             Text(selectionTitle)
-                .font(.subheadline.weight(.semibold))
+                .themeFont(.subheadline, weight: .semibold)
                 .lineLimit(1)
                 .padding(.horizontal, 12)
                 .padding(.vertical, 6)
@@ -462,13 +475,13 @@ struct ThreadView: View {
     private func daySeparatorView(for date: Date, topPadding: CGFloat) -> some View {
         let text = daySeparatorText(for: date)
         Group {
-            if contact.background == nil {
+            if theme.background == nil {
                 Text(text)
-                    .font(.caption.weight(.semibold))
+                    .themeFont(.caption, weight: .semibold)
                     .foregroundStyle(.secondary)
             } else {
                 Text(text)
-                    .font(.caption.weight(.semibold))
+                    .themeFont(.caption, weight: .semibold)
                     .foregroundStyle(.primary)
                     .padding(.horizontal, 11)
                     .padding(.vertical, 5)
@@ -655,11 +668,11 @@ struct ThreadView: View {
                     .font(.system(size: 16, weight: .bold))
                     .foregroundStyle(.white)
                     .frame(width: 34, height: 34)
-                    .background(Palette.bubbleGradient, in: Circle())
+                    .background(theme.bubbleChoice.gradient, in: Circle())
                     .overlay {
                         Circle().strokeBorder(.white.opacity(0.26), lineWidth: 0.6)
                     }
-                    .shadow(color: Palette.bubbleDeep.opacity(0.28), radius: 4, y: 1)
+                    .shadow(color: theme.bubbleChoice.deep.opacity(0.28), radius: 4, y: 1)
                     .frame(width: 42, height: 42)
                     .contentShape(Circle())
             }
@@ -703,10 +716,10 @@ struct ThreadView: View {
                 .fill(.red)
                 .frame(width: 8, height: 8)
             Text("Recording")
-                .font(.subheadline.weight(.semibold))
+                .themeFont(.subheadline, weight: .semibold)
             RecordingWaveform(levels: model.recordingLevels)
             Text(durationText(model.recordingElapsed))
-                .font(.subheadline.monospacedDigit())
+                .themeFont(.subheadline).monospacedDigit()
                 .foregroundStyle(.secondary)
             Spacer(minLength: 0)
             Button {
@@ -755,7 +768,7 @@ struct ThreadView: View {
     private func selectionBadge(isSelected: Bool) -> some View {
         ZStack {
             Circle()
-                .fill(isSelected ? Palette.bubble : Color.clear)
+                .fill(isSelected ? theme.bubbleChoice.base : Color.clear)
             if !isSelected {
                 Circle()
                     .strokeBorder(Color.secondary.opacity(0.55), lineWidth: 1.5)
@@ -903,7 +916,7 @@ struct ThreadView: View {
                     toggleSelectAll()
                 } label: {
                     Text(allSelected ? "Deselect All" : "Select All")
-                        .font(.subheadline.weight(.semibold))
+                        .themeFont(.subheadline, weight: .semibold)
                         .padding(.horizontal, 14)
                         .frame(height: 42)
                         .contentShape(Capsule())
@@ -921,14 +934,14 @@ struct ThreadView: View {
                         selectedMessageIDs.isEmpty ? "Copy" : "Copy \(selectedMessageIDs.count)",
                         systemImage: "doc.on.doc"
                     )
-                    .font(.subheadline.weight(.semibold))
+                    .themeFont(.subheadline, weight: .semibold)
                     .foregroundStyle(.white)
                     .padding(.horizontal, 14)
                     .frame(height: 42)
                     .contentShape(Capsule())
                 }
                 .buttonStyle(.plain)
-                .glassEffect(.regular.tint(Palette.bubble).interactive(), in: .capsule)
+                .glassEffect(.regular.tint(theme.bubbleChoice.base).interactive(), in: .capsule)
                 .disabled(selectedMessageIDs.isEmpty)
                 .opacity(selectedMessageIDs.isEmpty ? 0.45 : 1)
                 .accessibilityLabel("Copy selected messages in order")
@@ -937,7 +950,7 @@ struct ThreadView: View {
                     isConfirmingBulkDelete = true
                 } label: {
                     Label("Delete", systemImage: "trash")
-                        .font(.subheadline.weight(.semibold))
+                        .themeFont(.subheadline, weight: .semibold)
                         .foregroundStyle(.white)
                         .padding(.horizontal, 14)
                         .frame(height: 42)
@@ -1071,6 +1084,7 @@ struct ThreadView: View {
         let baseDate = Date()
         var created: [Message] = []
         var writtenFiles: [String] = []
+        var sentTextMessage: Message?
 
         do {
             if !attachments.isEmpty {
@@ -1100,11 +1114,20 @@ struct ThreadView: View {
                 )
                 context.insert(message)
                 created.append(message)
+                sentTextMessage = message
             }
             try context.save()
             withAnimation(.snappy(duration: 0.28)) {
                 pendingAttachments.removeAll()
                 draft = ""
+            }
+            if linkPreviewsEnabled,
+               let sentTextMessage,
+               let urlString = LinkPreviewExtractor.firstPreviewURLString(in: text) {
+                let messageID = sentTextMessage.id
+                Task { @MainActor in
+                    await LinkPreviewLoader.load(for: messageID, urlString: urlString, in: context)
+                }
             }
         } catch {
             for message in created {
@@ -1177,7 +1200,7 @@ struct PhotoBubble: View {
                 }
                 .overlay(alignment: .bottomTrailing) {
                     Text(message.createdAt, style: .time)
-                        .font(.caption2.weight(.medium))
+                        .themeFont(.caption2, weight: .medium)
                         .foregroundStyle(.white)
                         .padding(.horizontal, 7)
                         .padding(.vertical, 3.5)
@@ -1210,7 +1233,7 @@ struct PhotoBubble: View {
 
     private func badge(_ text: String) -> some View {
         Text(text)
-            .font(.caption2.weight(.bold))
+            .themeFont(.caption2, weight: .bold)
             .foregroundStyle(.white)
             .padding(.horizontal, 7)
             .padding(.vertical, 3.5)
@@ -1306,11 +1329,11 @@ struct VoiceBubble: View {
 
                     HStack(spacing: 4) {
                         Text(shownTime)
-                            .font(.caption2.monospacedDigit())
+                            .themeFont(.caption2).monospacedDigit()
                             .opacity(0.9)
                         Spacer(minLength: 0)
                         Text(message.createdAt, style: .time)
-                            .font(.caption2)
+                            .themeFont(.caption2)
                             .opacity(0.78)
                     }
                     .frame(width: 138)
@@ -1358,7 +1381,7 @@ struct VoiceBubble: View {
                     Image(systemName: "exclamationmark.circle.fill")
                     Text("Interrupted")
                 }
-                .font(.caption2.weight(.medium))
+                .themeFont(.caption2, weight: .medium)
                 .accessibilityElement(children: .combine)
                 .accessibilityLabel("Interrupted recording")
 
@@ -1398,7 +1421,7 @@ struct VoiceBubble: View {
                     .foregroundStyle(.secondary)
             }
         }
-        .font(.subheadline)
+        .themeFont(.subheadline)
         .multilineTextAlignment(.leading)
         .fixedSize(horizontal: false, vertical: true)
         .padding(.horizontal, 14)
@@ -1430,24 +1453,31 @@ struct VoiceBubble: View {
 struct TextBubble: View {
     let message: Message
     let text: String
+    var linkPreview: LinkPreview? = nil
     let onCopy: () -> Void
     let onSelect: () -> Void
     let onDelete: () -> Void
 
     var body: some View {
-        VStack(alignment: .trailing, spacing: 2) {
-            Text(text)
-                .font(.body)
-                .foregroundStyle(Palette.onBubble)
-                .multilineTextAlignment(.leading)
-                .fixedSize(horizontal: false, vertical: true)
-            Text(message.createdAt, style: .time)
-                .font(.caption2)
-                .foregroundStyle(Palette.onBubble.opacity(0.78))
+        VStack(alignment: .trailing, spacing: 6) {
+            VStack(alignment: .trailing, spacing: 2) {
+                Text(LinkText.attributed(text, linkColor: Palette.onBubble))
+                    .themeFont(.body)
+                    .foregroundStyle(Palette.onBubble)
+                    .multilineTextAlignment(.leading)
+                    .fixedSize(horizontal: false, vertical: true)
+                Text(message.createdAt, style: .time)
+                    .themeFont(.caption2)
+                    .foregroundStyle(Palette.onBubble.opacity(0.78))
+            }
+            .padding(.horizontal, 14)
+            .padding(.vertical, 9)
+            .background(BubbleBackground())
+
+            if let linkPreview {
+                LinkPreviewCard(preview: linkPreview)
+            }
         }
-        .padding(.horizontal, 14)
-        .padding(.vertical, 9)
-        .background(BubbleBackground())
         .contextMenu {
             Button(action: onCopy) {
                 Label("Copy Message", systemImage: "doc.on.doc")
@@ -1464,7 +1494,15 @@ struct TextBubble: View {
         }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("Message")
-        .accessibilityValue("\(text), \(message.createdAt.formatted(date: .omitted, time: .shortened))")
+        .accessibilityValue(accessibilityValue)
         .accessibilityAddTraits(.isStaticText)
+    }
+
+    private var accessibilityValue: String {
+        var value = "\(text), \(message.createdAt.formatted(date: .omitted, time: .shortened))"
+        if let linkPreview {
+            value += ", link preview: \(linkPreview.title ?? linkPreview.domain)"
+        }
+        return value
     }
 }

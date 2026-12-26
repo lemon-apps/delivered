@@ -12,6 +12,9 @@ struct AvatarCircle: View {
     var showsBorder = true
 
     @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.appTheme) private var theme
+
+    private var bubble: BubbleColorChoice { theme.bubbleChoice }
 
     var body: some View {
         Group {
@@ -33,8 +36,8 @@ struct AvatarCircle: View {
                     .fill(
                         LinearGradient(
                             colors: [
-                                Palette.bubble.opacity(colorScheme == .dark ? 0.34 : 0.20),
-                                Palette.sky.opacity(colorScheme == .dark ? 0.18 : 0.14),
+                                bubble.base.opacity(colorScheme == .dark ? 0.34 : 0.20),
+                                bubble.light.opacity(colorScheme == .dark ? 0.18 : 0.14),
                             ],
                             startPoint: .topLeading,
                             endPoint: .bottomTrailing
@@ -44,7 +47,7 @@ struct AvatarCircle: View {
                         Text(Contact.initials(for: name))
                             .font(.system(size: size * 0.38, weight: .semibold))
                             .foregroundStyle(
-                                colorScheme == .dark ? Palette.sky : Palette.bubbleDeep
+                                colorScheme == .dark ? bubble.light : bubble.deep
                             )
                     }
             }

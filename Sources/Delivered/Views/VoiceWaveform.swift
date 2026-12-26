@@ -82,6 +82,7 @@ struct PlaybackWaveform: View {
 
 /// Scrolling live bars while recording, fed by AVAudioRecorder metering.
 struct RecordingWaveform: View {
+    @Environment(\.appTheme) private var theme
     let levels: [Double]
     var barCount: Int = 16
 
@@ -93,7 +94,7 @@ struct RecordingWaveform: View {
                 let level = sampleIndex < levels.count ? levels[sampleIndex] : 0
                 let height = max(0.14, min(1, level))
                 Capsule(style: .continuous)
-                    .fill(Palette.bubble.opacity(level > 0 ? 0.95 : 0.35))
+                    .fill(theme.bubbleChoice.base.opacity(level > 0 ? 0.95 : 0.35))
                     .frame(width: 2.2, height: max(3, 22 * CGFloat(height)))
             }
         }

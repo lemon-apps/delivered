@@ -10,13 +10,13 @@ struct SearchResultRow: View {
             VStack(alignment: .leading, spacing: 3) {
                 HStack(alignment: .firstTextBaseline, spacing: 8) {
                     Text(result.contact.name)
-                        .font(.subheadline.weight(.semibold))
+                        .themeFont(.subheadline, weight: .semibold)
                         .lineLimit(1)
                     Spacer(minLength: 0)
                     dateText
                 }
                 Text(result.message.previewText)
-                    .font(.subheadline)
+                    .themeFont(.subheadline)
                     .foregroundStyle(.secondary)
                     .lineLimit(2)
             }
@@ -35,7 +35,7 @@ struct SearchResultRow: View {
                 Text(date, format: .dateTime.month(.abbreviated).day())
             }
         }
-        .font(.caption)
+        .themeFont(.caption)
         .foregroundStyle(.secondary)
     }
 }

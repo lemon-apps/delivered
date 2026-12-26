@@ -20,7 +20,7 @@ let package = Package(
             name: "Delivered",
             // Compiled into the app icon by actool (ship.sh); SwiftPM must not bundle it.
             exclude: ["Assets.xcassets"],
-            resources: [.copy("PrivacyInfo.xcprivacy")]
+            resources: [.copy("PrivacyInfo.xcprivacy"), .copy("Resources/Fonts")]
         ),
     ]
 )

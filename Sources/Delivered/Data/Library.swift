@@ -33,5 +33,8 @@ enum Library {
         if let fileName = message.imageFileName {
             ImageFiles.remove(fileName)
         }
+        if let fileName = message.linkPreview?.imageFileName {
+            LinkPreviewFiles.remove(fileName)
+        }
     }
 }

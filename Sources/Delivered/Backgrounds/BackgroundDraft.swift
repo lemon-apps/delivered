@@ -37,3 +37,53 @@ struct BackgroundDraft: Equatable {
         photoData != nil || (background?.kind == .photo && background?.hasUsablePhoto == true)
     }
 }
+
+
+/// The background ready to store, plus a newly written photo file (if any).
+struct ResolvedBackgroundDraft {
+    let background: ThreadBackground?
+    let writtenFileName: String?
+}
+
+extension BackgroundDraft {
+    /// Works out the background to store for a theme. A freshly picked photo
+    /// is written into Backgrounds only now, so cancelling leaves no files.
+    /// `existingFileName` is the photo file the saved theme already owned.
+    func resolved(existingFileName: String?) -> ResolvedBackgroundDraft {
+        guard var background else { return ResolvedBackgroundDraft(background: nil, writtenFileName: nil) }
+        background.hue = ThreadBackground.wrapHue(background.hue)
+
+        guard background.kind == .photo else {
+            background.photoFileName = nil
+            return ResolvedBackgroundDraft(background: background, writtenFileName: nil)
+        }
+
+        let reusable = existingFileName ?? background.photoFileName
+        if !photoChanged, let reusable, BackgroundFiles.exists(reusable) {
+            background.photoFileName = reusable
+            return ResolvedBackgroundDraft(background: background, writtenFileName: nil)
+        }
+
+        if let data = photoData {
+            do {
+                try BackgroundFiles.prepareDirectory()
+                let fileName = BackgroundFiles.newFileName()
+                let url = BackgroundFiles.url(for: fileName)
+                try data.write(to: url, options: .atomic)
+                BackgroundFiles.protect(url)
+                background.photoFileName = fileName
+                return ResolvedBackgroundDraft(background: background, writtenFileName: fileName)
+            } catch {
+                // Fall through to an existing photo if there is one.
+            }
+        }
+
+        if let reusable, BackgroundFiles.exists(reusable) {
+            background.photoFileName = reusable
+            return ResolvedBackgroundDraft(background: background, writtenFileName: nil)
+        }
+
+        // A photo background with no readable image is simply the default.
+        return ResolvedBackgroundDraft(background: nil, writtenFileName: nil)
+    }
+}

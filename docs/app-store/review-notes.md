@@ -4,8 +4,14 @@ Copy this into App Store Connect → App Review Information → Notes.
 
 ---
 
-Delivered needs no account or sign-in. All data stays on the device and the app contains no
-networking code, analytics, ads, or purchases.
+Delivered needs no account or sign-in. All data stays on the device; there are no Delivered
+servers, analytics, ads, or purchases. The only network feature is optional Link Previews
+(Settings → Links, on by default): when you send an HTTPS link, the app requests that page and
+its OpenGraph image directly from the linked website using an ephemeral, cookie-free URLSession
+request (HTTPS only, private/local hosts refused), and stores the title, description and image
+on the device with the message. Nothing is sent to the developer or any proxy. Turning Link
+Previews off makes no network requests and leaves links as plain text. Custom fonts are
+bundled in the app under the SIL Open Font License; no fonts are downloaded.
 
 How to test:
 
@@ -13,13 +19,15 @@ How to test:
    talk to?” (or the floating + button). A name is required. In the New Person sheet, enter the
    name above the Photo/Emoji toggle; choose a photo, or pick any emoji from the emoji keyboard
    with a background color (Contacts-style); leave it on an empty photo to keep their initials.
-   Below the avatar controls, tap the **Background** row to give this thread a backdrop — the
-   whole edit sheet previews it live. **Looks** holds the standard backdrop plus four live looks
-   (Snowfall, Starfield, Aurora, Rain) drawn locally with Canvas; they pause when the app is
-   inactive and become still frames with Reduce Motion. **Color** shapes a custom color with one
-   Hue slider, a Gradient slider (Flat → Rich), a Light ↔ Dark slider, and Match Avatar.
-   **Photo** uses the system photo picker with Dim and Blur sliders. Backgrounds are stored only
-   on this device.
+   For themes, open the gear (Settings) → **Theme**. **Presets** includes Glass (the default iOS
+   glass look), Snowfall, Midnight, Aurora, Rain, Linen, Blush, Sunset and Graphite; tap one to
+   apply it across the app. **+** opens the New Theme sheet (live full-sheet preview) where you
+   choose Name, Font (system designs plus bundled Lora, Playfair Display, DM Sans and Caveat),
+   Bubble Color and Background (Looks — Default plus Snowfall, Starfield, Aurora, Rain; Color —
+   Hue, Gradient Flat → Rich, Light ↔ Dark, Match Avatar; Photo — photo picker with Dim/Blur).
+   **Create** saves it under My Themes and applies it; custom cards have a pencil to edit or
+   delete. Live backgrounds are drawn locally with Canvas at up to 60 fps and respect Reduce
+   Motion. Themes are stored only on this device.
 2. Open the thread and tap the microphone button to record a voice memo. The first time, iOS asks
    for microphone permission. Tap the stop button to finish; the memo appears as a bubble.
 3. Tap play on a bubble to listen to a voice memo; tap again to pause, or tap/drag the waveform
@@ -28,8 +36,12 @@ How to test:
    supported devices; while transcribing, the panel shows an animated three-dot indicator, and
    a recording with no recognized speech says “No audio detected.” If transcription isn't
    available the panel says “No transcript yet.”)
-4. Type in the message field (native iOS keyboard) and tap the blue arrow inside the field to send
-   a message.
+4. Type in the message field (native iOS keyboard) and tap the arrow inside the field to send
+   a message. If the text contains an HTTPS link and Link Previews is on (Settings → Links), the
+   app fetches that page's title, description and OpenGraph image directly from the site and
+   shows a tappable preview card under the bubble; URLs in the text are tappable too. No
+   permission prompt is needed for this. Toggle Link Previews off to send links as plain text
+   with no network requests.
 5. Tap + beside the message field to attach a photo:
    - Photos opens the system photo picker (no photo-library permission, only the items selected
      are shared). Tap photos, then Open/Add; thumbnails appear above the composer and the blue
@@ -45,8 +57,9 @@ How to test:
    saves. Calls/Siri/locking/backgrounding stop and save a partial memo labeled “Interrupted”.
 7. Tap the gear (Settings) at the top right of the main screen → Export Everything to create a
    zip backup via the system share sheet (includes audio, transcripts, messages, photos,
-   avatars and thread backgrounds); Restore from Export brings it back. The Settings sheet also
-   links to Support, Privacy Policy, and the Source Code on GitHub (opens Safari).
+   avatars, themes, link previews and their images); Restore from Export brings it back. The
+   Settings sheet also links to Support, Privacy Policy, and the Source Code on GitHub (opens
+   Safari).
 8. Search at the top of the main screen finds words in transcripts, typed messages, names, and
    dates (for example “December 23”). Messages in a thread are grouped by day with small centered
    date separators (“Today”, “Yesterday”, or the date).
