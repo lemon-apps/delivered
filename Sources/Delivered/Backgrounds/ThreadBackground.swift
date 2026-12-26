@@ -1,31 +1,14 @@
 import Foundation
 import SwiftUI
 
-/// The gradient recipe used for a customizable colour background.
-enum BackgroundFinish: String, Codable, CaseIterable, Identifiable, Hashable {
-    case glow
-    case fade
-    case dusk
-    case mist
-    case mesh
-
-    var id: String { rawValue }
-
-    var title: String {
-        switch self {
-        case .glow: return "Glow"
-        case .fade: return "Fade"
-        case .dusk: return "Dusk"
-        case .mist: return "Mist"
-        case .mesh: return "Mesh"
-        }
-    }
-}
-
 /// A per-thread background chosen in Edit Person.
 ///
 /// Stored as JSON in `Contact.backgroundData` so it stays one small optional
 /// blob in SwiftData (CloudKit-friendly) and travels with exports.
+///
+/// Color backgrounds are deliberately simple: one hue, one Flat → Rich
+/// gradient amount, and one Light → Dark tone. Older saves (and v3 exports)
+/// that used finish/depth/vibrance decode into these two sliders.
 struct ThreadBackground: Codable, Equatable, Hashable {
     enum Kind: String, Codable, Hashable {
         case color
@@ -34,11 +17,12 @@ struct ThreadBackground: Codable, Equatable, Hashable {
     }
 
     var kind: Kind
-    /// Colour backgrounds: 0...1 hue, finish recipe, depth (airy → deep) and calm → vivid.
+    /// Color backgrounds: 0...1 hue.
     var hue: Double
-    var finish: BackgroundFinish
-    var depth: Double
-    var vibrance: Double
+    /// Color backgrounds: 0 = flat colour, 1 = full gradient with glows.
+    var gradient: Double
+    /// Color backgrounds: 0 = light, 1 = dark.
+    var tone: Double
     /// Motion backgrounds: `MotionEffect.rawValue`.
     var effectID: String
     /// Photo backgrounds: file in `BackgroundFiles.directory` plus dim (0...1) and blur (pt).
@@ -49,51 +33,83 @@ struct ThreadBackground: Codable, Equatable, Hashable {
     init(
         kind: Kind,
         hue: Double = 0.60,
-        finish: BackgroundFinish = .glow,
-        depth: Double = 0.45,
-        vibrance: Double = 0.5,
+        gradient: Double = 0.55,
+        tone: Double = 0.45,
         effectID: String = MotionEffect.snowfall.rawValue,
         photoFileName: String? = nil,
         photoDim: Double = 0.25,
         photoBlur: Double = 0
     ) {
         self.kind = kind
-        self.hue = Self.wrapHue(hue)
-        self.finish = finish
-        self.depth = Self.clamp01(depth)
-        self.vibrance = Self.clamp01(vibrance)
+        self.hue = ThreadBackground.wrapHue(hue)
+        self.gradient = ThreadBackground.clamp01(gradient)
+        self.tone = ThreadBackground.clamp01(tone)
         self.effectID = effectID
         self.photoFileName = photoFileName
-        self.photoDim = Self.clamp01(photoDim)
+        self.photoDim = ThreadBackground.clamp01(photoDim)
         self.photoBlur = min(max(photoBlur, 0), 30)
     }
 
     private enum CodingKeys: String, CodingKey {
-        case kind, hue, finish, depth, vibrance, effectID, photoFileName, photoDim, photoBlur
+        case kind, hue, gradient, tone, effectID, photoFileName, photoDim, photoBlur
+    }
+
+    /// Finish/depth/vibrance from the pre-v4 format, kept only for reading.
+    private enum LegacyKeys: String, CodingKey {
+        case finish, depth, vibrance
     }
 
     init(from decoder: Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
         kind = try container.decode(Kind.self, forKey: .kind)
-        hue = Self.wrapHue(try container.decodeIfPresent(Double.self, forKey: .hue) ?? 0.60)
-        finish = try container.decodeIfPresent(BackgroundFinish.self, forKey: .finish) ?? .glow
-        depth = Self.clamp01(try container.decodeIfPresent(Double.self, forKey: .depth) ?? 0.45)
-        vibrance = Self.clamp01(try container.decodeIfPresent(Double.self, forKey: .vibrance) ?? 0.5)
+        hue = ThreadBackground.wrapHue(try container.decodeIfPresent(Double.self, forKey: .hue) ?? 0.60)
+
+        if let gradient = try container.decodeIfPresent(Double.self, forKey: .gradient) {
+            self.gradient = ThreadBackground.clamp01(gradient)
+        } else {
+            // Map the old finish chips onto the Flat → Rich slider.
+            let legacy = try? decoder.container(keyedBy: LegacyKeys.self)
+            let finish = legacy.flatMap { try? $0.decodeIfPresent(String.self, forKey: .finish) }
+            var mapped: Double
+            switch finish {
+            case "fade": mapped = 0.55
+            case "mist": mapped = 0.65
+            case "dusk": mapped = 0.72
+            case "mesh": mapped = 1.0
+            default: mapped = 0.35 // glow and anything unrecognized
+            }
+            if let vibrance = legacy.flatMap({ try? $0.decodeIfPresent(Double.self, forKey: .vibrance) }) {
+                mapped += (vibrance - 0.5) * 0.30
+            }
+            self.gradient = ThreadBackground.clamp01(mapped)
+        }
+
+        let legacy = try? decoder.container(keyedBy: LegacyKeys.self)
+        let legacyDepth = legacy.flatMap { try? $0.decodeIfPresent(Double.self, forKey: .depth) }
+        tone = ThreadBackground.clamp01(try container.decodeIfPresent(Double.self, forKey: .tone) ?? (legacyDepth ?? 0.45))
+
         effectID = try container.decodeIfPresent(String.self, forKey: .effectID) ?? MotionEffect.snowfall.rawValue
         photoFileName = try container.decodeIfPresent(String.self, forKey: .photoFileName)
-        photoDim = Self.clamp01(try container.decodeIfPresent(Double.self, forKey: .photoDim) ?? 0.25)
+        photoDim = ThreadBackground.clamp01(try container.decodeIfPresent(Double.self, forKey: .photoDim) ?? 0.25)
         photoBlur = min(max(try container.decodeIfPresent(Double.self, forKey: .photoBlur) ?? 0, 0), 30)
+    }
+
+    func encode(to encoder: Encoder) throws {
+        var container = encoder.container(keyedBy: CodingKeys.self)
+        try container.encode(kind, forKey: .kind)
+        try container.encode(hue, forKey: .hue)
+        try container.encode(gradient, forKey: .gradient)
+        try container.encode(tone, forKey: .tone)
+        try container.encode(effectID, forKey: .effectID)
+        try container.encodeIfPresent(photoFileName, forKey: .photoFileName)
+        try container.encode(photoDim, forKey: .photoDim)
+        try container.encode(photoBlur, forKey: .photoBlur)
     }
 
     // MARK: - Builders
 
-    static func color(
-        hue: Double,
-        finish: BackgroundFinish,
-        depth: Double,
-        vibrance: Double
-    ) -> ThreadBackground {
-        ThreadBackground(kind: .color, hue: hue, finish: finish, depth: depth, vibrance: vibrance)
+    static func color(hue: Double, gradient: Double, tone: Double) -> ThreadBackground {
+        ThreadBackground(kind: .color, hue: hue, gradient: gradient, tone: tone)
     }
 
     static func motion(_ effect: MotionEffect) -> ThreadBackground {
@@ -117,7 +133,7 @@ struct ThreadBackground: Codable, Equatable, Hashable {
     var summary: String {
         switch kind {
         case .color:
-            return "\(finish.title) colour"
+            return "Custom color"
         case .motion:
             return effect?.title ?? "Animated"
         case .photo:

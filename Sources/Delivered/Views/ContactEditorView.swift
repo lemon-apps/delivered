@@ -137,7 +137,20 @@ struct ContactEditorView: View {
                 .padding(.bottom, 24)
             }
             .scrollDismissesKeyboard(.interactively)
-            .background(DeliveredBackground())
+            .background {
+                // The whole sheet is the live preview of this thread's
+                // background; the row below just opens the picker.
+                ThreadBackgroundView(
+                    background: backgroundDraft.background,
+                    stagedPhotoData: backgroundDraft.photoData,
+                    stagedPhotoID: backgroundDraft.photoID
+                )
+                .ignoresSafeArea()
+            }
+            .toolbarBackground(
+                backgroundDraft.background == nil ? .automatic : .visible,
+                for: .navigationBar
+            )
             .navigationTitle(contact == nil ? "New Person" : "Edit Person")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -217,27 +230,46 @@ struct ContactEditorView: View {
             Button {
                 showingBackgroundPicker = true
             } label: {
-                ThreadBackgroundPreview(
-                    background: backgroundDraft.background,
-                    stagedPhotoData: backgroundDraft.photoData,
-                    stagedPhotoID: backgroundDraft.photoID,
-                    person: previewPerson,
-                    showsChangePill: true
-                )
-                .frame(height: 200)
-                .clipShape(RoundedRectangle(cornerRadius: 26, style: .continuous))
-                .overlay {
-                    RoundedRectangle(cornerRadius: 26, style: .continuous)
-                        .strokeBorder(.white.opacity(0.22), lineWidth: 1)
+                HStack(spacing: 12) {
+                    Image(systemName: "paintbrush.pointed")
+                        .font(.body.weight(.medium))
+                        .foregroundStyle(.primary)
+                        .frame(width: 28, height: 28)
+
+                    Text(backgroundRowValue)
+                        .font(.body.weight(.medium))
+                        .foregroundStyle(.primary)
+                        .lineLimit(1)
+
+                    Spacer(minLength: 0)
+
+                    Image(systemName: "chevron.right")
+                        .font(.caption.weight(.semibold))
+                        .foregroundStyle(.secondary)
                 }
-                .shadow(color: .black.opacity(0.14), radius: 10, y: 4)
+                .padding(16)
+                .frame(maxWidth: .infinity, minHeight: 52, alignment: .leading)
+                .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
+            .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 24, style: .continuous))
             .padding(.horizontal, 16)
             .accessibilityElement(children: .ignore)
-            .accessibilityLabel("Background")
+            .accessibilityLabel("Change Background")
             .accessibilityValue(backgroundAccessibilityValue)
             .accessibilityHint("Opens the background picker")
+        }
+    }
+
+    private var backgroundRowValue: String {
+        guard let background = backgroundDraft.background else { return "Default" }
+        switch background.kind {
+        case .color:
+            return "Custom Color"
+        case .motion:
+            return background.effect?.title ?? "Live"
+        case .photo:
+            return "Photo"
         }
     }
 
@@ -245,7 +277,7 @@ struct ContactEditorView: View {
         guard let background = backgroundDraft.background else { return "Default" }
         switch background.kind {
         case .color:
-            return "\(background.finish.title) color"
+            return "Custom color"
         case .motion:
             return "\(background.effect?.title ?? "Animated"), animated"
         case .photo:

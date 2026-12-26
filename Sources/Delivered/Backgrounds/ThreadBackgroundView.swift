@@ -10,7 +10,7 @@ struct ThreadBackgroundView: View {
     var stagedPhotoID: UUID? = nil
     var animated: Bool = true
     var densityScale: Double = 1
-    var maxFPS: Double = 30
+    var maxFPS: Double = 60
 
     var body: some View {
         switch background {

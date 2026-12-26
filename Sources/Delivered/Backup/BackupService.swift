@@ -76,8 +76,9 @@ enum BackupService {
     static let formatName = "delivered-export"
     /// v2 adds photos and GIFs (`image` in export.json, files under `images/`).
     /// v3 adds per-thread backgrounds (`background`, plus `backgrounds/` files
-    /// for custom photos). Older v1 and v2 exports still restore.
-    static let formatVersion = 3
+    /// for custom photos). v4 simplifies the color background to hue, gradient
+    /// and tone. Older v1–v3 exports still restore.
+    static let formatVersion = 4
     static let oldestReadableVersion = 1
 
     // MARK: - Export

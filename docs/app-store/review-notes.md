@@ -13,12 +13,13 @@ How to test:
    talk to?” (or the floating + button). A name is required. In the New Person sheet, enter the
    name above the Photo/Emoji toggle; choose a photo, or pick any emoji from the emoji keyboard
    with a background color (Contacts-style); leave it on an empty photo to keep their initials.
-   Below the avatar controls, tap the **Background** preview to give this thread a background:
-   Colors (Quick Looks, or one hue slider, five finish chips, Depth and Calm ↔ Vivid sliders,
-   and Match Avatar), Motion (eight local animated backgrounds — Snowfall, Embers, Fireflies,
-   Starfield, Aurora, Petals, Bokeh, Rain — drawn with Canvas and respecting Reduce Motion),
-   or Photo (the system photo picker, with Dim and Blur sliders). Backgrounds are stored only on
-   this device.
+   Below the avatar controls, tap the **Background** row to give this thread a backdrop — the
+   whole edit sheet previews it live. **Looks** holds the standard backdrop plus four live looks
+   (Snowfall, Starfield, Aurora, Rain) drawn locally with Canvas; they pause when the app is
+   inactive and become still frames with Reduce Motion. **Color** shapes a custom color with one
+   Hue slider, a Gradient slider (Flat → Rich), a Light ↔ Dark slider, and Match Avatar.
+   **Photo** uses the system photo picker with Dim and Blur sliders. Backgrounds are stored only
+   on this device.
 2. Open the thread and tap the microphone button to record a voice memo. The first time, iOS asks
    for microphone permission. Tap the stop button to finish; the memo appears as a bubble.
 3. Tap play on a bubble to listen to a voice memo; tap again to pause, or tap/drag the waveform

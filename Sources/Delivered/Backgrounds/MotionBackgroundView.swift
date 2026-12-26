@@ -1,13 +1,22 @@
 import SwiftUI
 
-/// A living background. Drawn locally with Canvas at a calm 30 fps, paused
-/// when the app is inactive, frozen to a still frame with Reduce Motion, and
-/// thinned out at 15 fps in Low Power Mode.
+/// A live look, drawn locally with Canvas.
+///
+/// Performance rules (so every effect holds 60 fps without heating the app):
+/// - one Canvas per effect driven by `TimelineView(.animation)` at a 60 fps cap
+///   (30 fps in Low Power Mode), paused when the app isn't active;
+/// - `rendersAsynchronously: true` so presenting frames never blocks the UI;
+/// - no per-frame filters, shadows or `drawLayer` blurs — Aurora softens with
+///   layered translucent bands instead;
+/// - batched drawing: Snowfall is 3 fills (one path per depth layer), Rain is
+///   2 strokes plus one splash fill, Starfield is small circles plus two
+///   shooting stars;
+/// - stateless, deterministic math — nothing is allocated or retained per frame.
 struct MotionBackgroundView: View {
     let effect: MotionEffect
     var animated = true
     var densityScale: Double = 1
-    var maxFPS: Double = 30
+    var maxFPS: Double = 60
 
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -25,7 +34,7 @@ struct MotionBackgroundView: View {
     }
 
     private var frameInterval: Double {
-        1 / (lowPowerMode ? min(maxFPS, 15) : maxFPS)
+        1 / (lowPowerMode ? min(maxFPS, 30) : maxFPS)
     }
 
     var body: some View {
@@ -49,7 +58,7 @@ struct MotionBackgroundView: View {
     }
 
     private func canvas(at time: TimeInterval, density: Double) -> some View {
-        Canvas(opaque: false, rendersAsynchronously: false) { context, size in
+        Canvas(opaque: false, rendersAsynchronously: true) { context, size in
             MotionPainter.draw(
                 effect: effect,
                 dark: colorScheme == .dark,
@@ -64,7 +73,7 @@ struct MotionBackgroundView: View {
 
 // MARK: - Backdrops
 
-/// Soft static gradient behind the moving particles. Each effect has a light
+/// Soft static gradient behind the moving particles. Each look has a light
 /// and dark rendition so the app's chrome (back button, labels) stays legible.
 private struct MotionBackdrop: View {
     let effect: MotionEffect
@@ -97,14 +106,6 @@ private struct MotionBackdrop: View {
             return dark
                 ? [(0, 0.035, 0.09, 0.19), (0.55, 0.08, 0.17, 0.30), (1, 0.14, 0.25, 0.39)]
                 : [(0, 0.66, 0.79, 0.92), (0.55, 0.78, 0.87, 0.96), (1, 0.91, 0.95, 0.985)]
-        case .embers:
-            return dark
-                ? [(0, 0.07, 0.025, 0.02), (0.6, 0.15, 0.055, 0.03), (1, 0.24, 0.09, 0.035)]
-                : [(0, 0.97, 0.90, 0.83), (0.58, 0.95, 0.81, 0.70), (1, 0.90, 0.71, 0.57)]
-        case .fireflies:
-            return dark
-                ? [(0, 0.02, 0.075, 0.05), (0.55, 0.045, 0.14, 0.095), (1, 0.07, 0.20, 0.13)]
-                : [(0, 0.86, 0.93, 0.83), (0.55, 0.76, 0.86, 0.75), (1, 0.68, 0.80, 0.70)]
         case .starfield:
             return dark
                 ? [(0, 0.015, 0.025, 0.085), (0.55, 0.04, 0.065, 0.17), (1, 0.075, 0.10, 0.25)]
@@ -113,14 +114,6 @@ private struct MotionBackdrop: View {
             return dark
                 ? [(0, 0.015, 0.04, 0.095), (0.5, 0.03, 0.08, 0.18), (1, 0.045, 0.12, 0.23)]
                 : [(0, 0.84, 0.91, 0.95), (0.5, 0.89, 0.90, 0.97), (1, 0.935, 0.915, 0.975)]
-        case .petals:
-            return dark
-                ? [(0, 0.105, 0.05, 0.11), (0.55, 0.16, 0.075, 0.145), (1, 0.20, 0.10, 0.175)]
-                : [(0, 0.90, 0.93, 0.975), (0.5, 0.97, 0.915, 0.925), (1, 0.99, 0.935, 0.895)]
-        case .bokeh:
-            return dark
-                ? [(0, 0.035, 0.045, 0.085), (0.55, 0.065, 0.065, 0.12), (1, 0.09, 0.075, 0.135)]
-                : [(0, 0.955, 0.93, 0.905), (0.55, 0.93, 0.91, 0.935), (1, 0.89, 0.92, 0.96)]
         case .rain:
             return dark
                 ? [(0, 0.03, 0.06, 0.10), (0.55, 0.06, 0.105, 0.16), (1, 0.095, 0.15, 0.215)]
@@ -131,26 +124,6 @@ private struct MotionBackdrop: View {
     @ViewBuilder
     private var glow: some View {
         switch effect {
-        case .embers:
-            RadialGradient(
-                colors: [
-                    Color(red: 1.0, green: 0.52, blue: 0.20).opacity(dark ? 0.30 : 0.20),
-                    .clear,
-                ],
-                center: UnitPoint(x: 0.5, y: 1.02),
-                startRadius: 0,
-                endRadius: 420
-            )
-        case .fireflies:
-            RadialGradient(
-                colors: [
-                    Color(red: 0.92, green: 0.96, blue: 0.55).opacity(dark ? 0.13 : 0.18),
-                    .clear,
-                ],
-                center: UnitPoint(x: 0.5, y: 0.55),
-                startRadius: 0,
-                endRadius: 420
-            )
         case .starfield:
             RadialGradient(
                 colors: [
@@ -164,7 +137,7 @@ private struct MotionBackdrop: View {
         case .snowfall:
             RadialGradient(
                 colors: [
-                    Color.white.opacity(dark ? 0.12 : 0.24),
+                    Color.white.opacity(dark ? 0.10 : 0.22),
                     .clear,
                 ],
                 center: UnitPoint(x: 0.5, y: 0.12),
@@ -181,7 +154,7 @@ private struct MotionBackdrop: View {
                 startRadius: 0,
                 endRadius: 420
             )
-        case .petals, .bokeh, .rain:
+        case .rain:
             EmptyView()
         }
     }
@@ -208,47 +181,41 @@ private enum MotionPainter {
 
         switch effect {
         case .snowfall:
-            drawSnowfall(&context, w: w, h: h, u: u, t: t, dark: dark, n: count(62))
-        case .embers:
-            drawEmbers(&context, w: w, h: h, u: u, t: t, dark: dark, n: count(50))
-        case .fireflies:
-            drawFireflies(&context, w: w, h: h, u: u, t: t, dark: dark, n: count(28))
+            drawSnowfall(&context, w: w, h: h, u: u, t: t, n: count(60))
         case .starfield:
             drawStars(&context, w: w, h: h, u: u, t: t, dark: dark, n: count(96))
         case .aurora:
-            drawAurora(&context, w: w, h: h, u: u, t: t, dark: dark, ribbons: count(4))
-        case .petals:
-            drawPetals(&context, w: w, h: h, u: u, t: t, dark: dark, n: count(34))
-        case .bokeh:
-            drawBokeh(&context, w: w, h: h, u: u, t: t, dark: dark, n: count(16))
+            drawAurora(&context, w: w, h: h, u: u, t: t, dark: dark, ribbons: count(3))
         case .rain:
-            drawRain(&context, w: w, h: h, u: u, t: t, dark: dark, n: count(100))
+            drawRain(&context, w: w, h: h, u: u, t: t, dark: dark, near: count(34), far: count(62))
         }
     }
 
     // MARK: Snowfall
 
+    /// Three depth layers, each drawn as one batched path of plain white
+    /// flakes — no halos, no shadows, three fills per frame.
     private static func drawSnowfall(
         _ context: inout GraphicsContext,
-        w: Double, h: Double, u: Double, t: Double, dark: Bool, n: Int
+        w: Double, h: Double, u: Double, t: Double, n: Int
     ) {
         struct Layer {
             let share: Double
             let size: ClosedRange<Double>
             let speed: ClosedRange<Double>
-            let opacity: Double
+            let alpha: Double
             let sway: ClosedRange<Double>
             let drift: Double
         }
         let layers = [
-            Layer(share: 0.45, size: 1.0...1.8, speed: 0.018...0.032, opacity: 0.55, sway: 5...13, drift: 0.0015),
-            Layer(share: 0.34, size: 2.1...3.1, speed: 0.038...0.055, opacity: 0.80, sway: 9...20, drift: -0.0022),
-            Layer(share: 0.21, size: 3.7...5.6, speed: 0.062...0.086, opacity: 0.95, sway: 14...26, drift: 0.0030),
+            Layer(share: 0.48, size: 1.0...1.8, speed: 0.018...0.032, alpha: 0.50, sway: 5...13, drift: 0.0015),
+            Layer(share: 0.34, size: 2.1...3.1, speed: 0.038...0.055, alpha: 0.75, sway: 9...20, drift: -0.0022),
+            Layer(share: 0.18, size: 3.7...5.6, speed: 0.062...0.086, alpha: 0.95, sway: 14...26, drift: 0.0030),
         ]
-        let halo = Color(red: 0.42, green: 0.58, blue: 0.80)
         var index = 0
-        for (layerIndex, layer) in layers.enumerated() {
+        for layer in layers {
             let layerCount = max(1, Int((Double(n) * layer.share).rounded()))
+            var path = Path()
             for _ in 0..<layerCount {
                 let i = index
                 index += 1
@@ -265,108 +232,17 @@ private enum MotionPainter {
                                 span: w + 36) - 18
                 let progress = frac(rnd(i, 17) + t * speed)
                 let y = progress * (h + 36) - 18
-                let shimmer = 0.82 + 0.18 * sin(t * 0.9 + phase)
-                let alpha = layer.opacity * shimmer
                 let r = size
-
-                if !dark {
-                    // A soft cool rim keeps white flakes readable on the light sky.
-                    fillCircle(
-                        &context,
-                        x: x, y: y + r * 0.18,
-                        radius: r * 1.35,
-                        color: halo.opacity(0.30 * layer.opacity)
-                    )
-                } else if layerIndex == 2 {
-                    fillCircle(&context, x: x, y: y, radius: r * 2.3, color: .white.opacity(0.10 * alpha))
-                }
-                fillCircle(&context, x: x, y: y, radius: r, color: .white.opacity(alpha))
+                path.addEllipse(in: CGRect(x: x - r, y: y - r, width: r * 2, height: r * 2))
             }
-        }
-    }
-
-    // MARK: Embers
-
-    private static func drawEmbers(
-        _ context: inout GraphicsContext,
-        w: Double, h: Double, u: Double, t: Double, dark: Bool, n: Int
-    ) {
-        let warmA = Color(red: 1.0, green: 0.63, blue: 0.28)
-        let warmB = Color(red: 1.0, green: 0.45, blue: 0.16)
-        let coreColor = Color(red: 1.0, green: 0.90, blue: 0.64)
-        for i in 0..<n {
-            let speed = 0.025 + rnd(i, 21) * 0.036
-            let progress = frac(rnd(i, 22) + t * speed)
-            let baseX = rnd(i, 23) * w
-            let swayAmp = (10 + rnd(i, 24) * 26) * u
-            let swayFreq = 0.35 + rnd(i, 25) * 0.55
-            let phase = rnd(i, 26) * 2 * .pi
-            let x = baseX + sin(t * swayFreq + phase) * swayAmp * (0.4 + 0.6 * progress)
-            let y = h * (1.06 - progress * 1.12)
-            let sizeRoll = rnd(i, 27)
-            let radius = (0.95 + sizeRoll * sizeRoll * 2.6) * u
-            let envelope = pow(max(0, sin(.pi * progress)), 0.65)
-            let flicker = 0.72 + 0.28 * sin(t * (2.0 + rnd(i, 28) * 2.4) + phase * 3)
-            let alpha = envelope * flicker
-            guard alpha > 0.01 else { continue }
-            let color = i % 3 == 0 ? warmA : warmB
-            let haloRadius = radius * (dark ? 5.0 : 4.2)
-            fillGlow(
-                &context, x: x, y: y, radius: haloRadius,
-                colors: [
-                    color.opacity((dark ? 0.56 : 0.54) * alpha),
-                    color.opacity((dark ? 0.22 : 0.20) * alpha),
-                    color.opacity(0),
-                ]
-            )
-            fillCircle(&context, x: x, y: y, radius: radius, color: color.opacity(min(1, alpha * 1.1)))
-            if sizeRoll > 0.72 {
-                fillCircle(&context, x: x, y: y, radius: radius * 0.48, color: coreColor.opacity(alpha))
-            }
-        }
-    }
-
-    // MARK: Fireflies
-
-    private static func drawFireflies(
-        _ context: inout GraphicsContext,
-        w: Double, h: Double, u: Double, t: Double, dark: Bool, n: Int
-    ) {
-        let glowColor = dark
-            ? Color(red: 0.85, green: 0.97, blue: 0.48)
-            : Color(red: 0.93, green: 0.80, blue: 0.22)
-        let coreColor = dark
-            ? Color(red: 1.0, green: 0.99, blue: 0.78)
-            : Color(red: 1.0, green: 0.96, blue: 0.66)
-        for i in 0..<n {
-            let baseX = (0.06 + rnd(i, 31) * 0.88) * w
-            let baseY = (0.14 + rnd(i, 32) * 0.76) * h
-            let ax = (0.035 + rnd(i, 33) * 0.065) * w
-            let ay = (0.03 + rnd(i, 34) * 0.06) * h
-            let fx = 0.10 + rnd(i, 35) * 0.14
-            let fy = 0.08 + rnd(i, 36) * 0.12
-            let px = rnd(i, 37) * 2 * .pi
-            let py = rnd(i, 38) * 2 * .pi
-            let x = baseX + sin(t * fx + px) * ax + sin(t * fx * 0.43 + py) * ax * 0.35
-            let y = baseY + cos(t * fy + py) * ay + cos(t * fy * 0.57 + px) * ay * 0.28
-            let pulse = pow(max(0, sin(t * (0.36 + rnd(i, 39) * 0.30) + rnd(i, 40) * 2 * .pi)), 2)
-            let alpha = 0.28 + 0.72 * pulse
-            let radius = (1.0 + rnd(i, 41) * 1.3) * u * (dark ? 1 : 1.1)
-            let halo = (7.5 + rnd(i, 42) * 5.5) * u
-            fillGlow(
-                &context, x: x, y: y, radius: halo,
-                colors: [
-                    glowColor.opacity((dark ? 0.64 : 0.74) * alpha),
-                    glowColor.opacity((dark ? 0.25 : 0.30) * alpha),
-                    glowColor.opacity(0),
-                ]
-            )
-            fillCircle(&context, x: x, y: y, radius: radius, color: coreColor.opacity(min(1, alpha * 1.15)))
+            context.fill(path, with: .color(.white.opacity(layer.alpha)))
         }
     }
 
     // MARK: Starfield
 
+    /// Plain twinkling circles; the rare bright star gets one soft circle.
+    /// Two deterministic shooting stars streak across every few seconds.
     private static func drawStars(
         _ context: inout GraphicsContext,
         w: Double, h: Double, u: Double, t: Double, dark: Bool, n: Int
@@ -385,40 +261,72 @@ private enum MotionPainter {
             let tintRoll = rnd(i, 57)
             let tint: Color = tintRoll < 0.16 ? warm : (tintRoll < 0.34 ? cool : .white)
             let alpha = twinkle * (dark ? 0.95 : 0.90)
-            if roll > 0.84 {
-                let halo = radius * 5.2
-                fillGlow(
-                    &context, x: x, y: y, radius: halo,
-                    colors: [
-                        tint.opacity((dark ? 0.32 : 0.38) * alpha),
-                        tint.opacity((dark ? 0.10 : 0.14) * alpha),
-                        tint.opacity(0),
-                    ]
-                )
-                if roll > 0.94 {
-                    // A rare four-point sparkle for the brightest stars.
-                    let arm = radius * 3.6
-                    let path = sparklePath(x: x, y: y, arm: arm, waist: radius * 0.55)
-                    context.fill(path, with: .color(tint.opacity(0.72 * alpha)))
-                }
+
+            if roll > 0.90 {
+                // One soft circle behind the brightest stars — no gradients.
+                fillCircle(&context, x: x, y: y, radius: radius * 3.4,
+                           color: tint.opacity(0.16 * alpha))
             }
             fillCircle(&context, x: x, y: y, radius: radius, color: tint.opacity(alpha))
         }
+
+        drawShootingStars(&context, w: w, h: h, u: u, t: t)
     }
 
-    private static func sparklePath(x: Double, y: Double, arm: Double, waist: Double) -> Path {
-        var path = Path()
-        path.move(to: CGPoint(x: x, y: y - arm))
-        path.addQuadCurve(to: CGPoint(x: x + arm, y: y), control: CGPoint(x: x + waist, y: y - waist))
-        path.addQuadCurve(to: CGPoint(x: x, y: y + arm), control: CGPoint(x: x + waist, y: y + waist))
-        path.addQuadCurve(to: CGPoint(x: x - arm, y: y), control: CGPoint(x: x - waist, y: y + waist))
-        path.addQuadCurve(to: CGPoint(x: x, y: y - arm), control: CGPoint(x: x - waist, y: y - waist))
-        path.closeSubpath()
-        return path
+    /// Sparse, deterministic meteors: a gradient tail plus a bright head,
+    /// fading in and out over roughly a second, one every few seconds.
+    private static func drawShootingStars(
+        _ context: inout GraphicsContext,
+        w: Double, h: Double, u: Double, t: Double
+    ) {
+        for i in 0..<2 {
+            let period = 8 + rnd(i, 131) * 7 // 8–15 s between appearances
+            let duration = 0.9 + rnd(i, 132) * 0.5
+            let offset = rnd(i, 133) * period
+            let local = (t + offset).truncatingRemainder(dividingBy: period)
+            guard local >= 0, local < duration else { continue }
+            let p = local / duration
+            let envelope = sin(.pi * p)
+
+            let startX = (0.12 + rnd(i, 134) * 0.5) * w
+            let startY = (0.05 + rnd(i, 135) * 0.16) * h
+            let sign: Double = i % 2 == 0 ? 1 : -1
+            let dx = 0.86 * sign
+            let dy = 0.51 // about 31° below horizontal
+            let travel = (0.45 + rnd(i, 136) * 0.25) * w
+            let ease = 1 - pow(1 - p, 2.2)
+            let headX = startX + dx * travel * ease
+            let headY = startY + dy * travel * ease
+            let tailLength = (90 + rnd(i, 137) * 50) * u
+            let tailX = headX - dx * tailLength
+            let tailY = headY - dy * tailLength
+
+            var path = Path()
+            path.move(to: CGPoint(x: headX, y: headY))
+            path.addLine(to: CGPoint(x: tailX, y: tailY))
+            context.stroke(
+                path,
+                with: .linearGradient(
+                    Gradient(colors: [
+                        .white.opacity(0.90 * envelope),
+                        .white.opacity(0),
+                    ]),
+                    startPoint: CGPoint(x: headX, y: headY),
+                    endPoint: CGPoint(x: tailX, y: tailY)
+                ),
+                style: StrokeStyle(lineWidth: 1.6 * u, lineCap: .round)
+            )
+            fillCircle(&context, x: headX, y: headY, radius: 4.5 * u,
+                       color: .white.opacity(0.18 * envelope))
+            fillCircle(&context, x: headX, y: headY, radius: 1.4 * u,
+                       color: .white.opacity(min(1, envelope)))
+        }
     }
 
     // MARK: Aurora
 
+    /// Flowing ribbons softened with three layered translucent bands per
+    /// ribbon — visually close to a blur, but with zero per-frame filters.
     private static func drawAurora(
         _ context: inout GraphicsContext,
         w: Double, h: Double, u: Double, t: Double, dark: Bool, ribbons: Int
@@ -427,185 +335,150 @@ private enum MotionPainter {
             Color(red: 0.30, green: 0.94, blue: 0.74),
             Color(red: 0.34, green: 0.78, blue: 1.0),
             Color(red: 0.67, green: 0.51, blue: 1.0),
-            Color(red: 0.45, green: 0.90, blue: 0.86),
         ]
-        let count = min(max(ribbons, 2), 4)
-        let blur = (dark ? 24.0 : 22.0) * u
+        let count = min(max(ribbons, 2), 3)
+        let step = 16 * u
+
         for k in 0..<count {
-            let baseY = 0.20 + Double(k) * 0.075 + rnd(k, 61) * 0.05
+            let baseY = 0.20 + Double(k) * 0.085 + rnd(k, 61) * 0.05
             let span = 0.30 + (Double(k % 2) * 0.05) + rnd(k, 62) * 0.06
             let speed = 0.055 + rnd(k, 63) * 0.035
             let phase = Double(k) * 1.7 + rnd(k, 64) * 1.4
             let color = palette[k % palette.count]
-            let alpha = (dark ? 0.50 : 0.32) * (0.86 + rnd(k, 65) * 0.30)
+            let ribbonAlpha = (dark ? 0.50 : 0.34) * (0.86 + rnd(k, 65) * 0.30)
 
+            // Top and bottom curves for the full band, computed once.
             var topPoints: [CGPoint] = []
             var bottomPoints: [CGPoint] = []
             var minY = h
             var maxY = 0.0
-            let startX = -40 * u
+            var x = -40 * u
             let endX = w + 40 * u
-            var x = startX
             while x <= endX {
-                let xn = (x / w)
+                let xn = x / w
                 let top = (
                     baseY
                     + sin(xn * 5.2 + t * speed + phase) * 0.055
                     + sin(xn * 13.0 - t * speed * 0.72 + phase * 1.9) * 0.020
                 ) * h
                 let thickness = span * h * (0.78 + 0.22 * sin(xn * 6.4 + t * speed * 1.3 + phase * 0.6))
-                let bottom = top + thickness
                 topPoints.append(CGPoint(x: x, y: top))
-                bottomPoints.append(CGPoint(x: x, y: bottom))
+                bottomPoints.append(CGPoint(x: x, y: top + thickness))
                 minY = min(minY, top)
-                maxY = max(maxY, bottom)
-                x += 14 * u
+                maxY = max(maxY, top + thickness)
+                x += step
             }
-            guard let firstTop = topPoints.first, let lastBottom = bottomPoints.last else { continue }
-            var path = Path()
-            path.move(to: firstTop)
-            for point in topPoints.dropFirst() { path.addLine(to: point) }
-            for point in bottomPoints.reversed() { path.addLine(to: point) }
-            path.addLine(to: lastBottom)
-            path.closeSubpath()
+            guard topPoints.count > 1 else { continue }
 
-            let shading = GraphicsContext.Shading.linearGradient(
-                Gradient(stops: [
-                    .init(color: color.opacity(0), location: 0),
-                    .init(color: color.opacity(alpha * 0.55), location: 0.22),
-                    .init(color: color.opacity(alpha), location: 0.46),
-                    .init(color: color.opacity(alpha * 0.45), location: 0.78),
-                    .init(color: color.opacity(0), location: 1),
-                ]),
-                startPoint: CGPoint(x: 0, y: minY),
-                endPoint: CGPoint(x: 0, y: maxY)
-            )
-            context.drawLayer { layer in
-                layer.addFilter(.blur(radius: blur))
-                layer.fill(path, with: shading)
+            // Three bands: wide+faint, medium, narrow+bright.
+            let bands: [(factor: Double, alphaScale: Double)] = [
+                (1.00, 0.30),
+                (0.66, 0.55),
+                (0.38, 0.85),
+            ]
+            for band in bands {
+                let inset = (1 - band.factor) / 2
+                var path = Path()
+                path.move(to: CGPoint(
+                    x: topPoints[0].x,
+                    y: topPoints[0].y + (bottomPoints[0].y - topPoints[0].y) * inset
+                ))
+                for index in 1..<topPoints.count {
+                    let top = topPoints[index].y
+                    let bottom = bottomPoints[index].y
+                    path.addLine(to: CGPoint(x: topPoints[index].x, y: top + (bottom - top) * inset))
+                }
+                for index in topPoints.indices.reversed() {
+                    let top = topPoints[index].y
+                    let bottom = bottomPoints[index].y
+                    path.addLine(to: CGPoint(
+                        x: bottomPoints[index].x,
+                        y: bottom - (bottom - top) * inset
+                    ))
+                }
+                path.closeSubpath()
+
+                let alpha = ribbonAlpha * band.alphaScale
+                context.fill(
+                    path,
+                    with: .linearGradient(
+                        Gradient(stops: [
+                            .init(color: color.opacity(0), location: 0),
+                            .init(color: color.opacity(alpha * 0.55), location: 0.22),
+                            .init(color: color.opacity(alpha), location: 0.46),
+                            .init(color: color.opacity(alpha * 0.45), location: 0.78),
+                            .init(color: color.opacity(0), location: 1),
+                        ]),
+                        startPoint: CGPoint(x: 0, y: minY),
+                        endPoint: CGPoint(x: 0, y: maxY)
+                    )
+                )
             }
-        }
-    }
-
-    // MARK: Petals
-
-    private static func drawPetals(
-        _ context: inout GraphicsContext,
-        w: Double, h: Double, u: Double, t: Double, dark: Bool, n: Int
-    ) {
-        let palette: [Color] = dark
-            ? [
-                Color(red: 0.98, green: 0.72, blue: 0.80),
-                Color(red: 0.96, green: 0.60, blue: 0.71),
-                Color(red: 0.98, green: 0.82, blue: 0.85),
-            ]
-            : [
-                Color(red: 0.92, green: 0.47, blue: 0.62),
-                Color(red: 0.96, green: 0.62, blue: 0.73),
-                Color(red: 0.88, green: 0.38, blue: 0.55),
-            ]
-        for i in 0..<n {
-            let speed = 0.028 + rnd(i, 71) * 0.030
-            let progress = frac(rnd(i, 72) + t * speed)
-            let baseX = frac(rnd(i, 73) + t * (0.004 + rnd(i, 74) * 0.006)) * (w + 70)
-            let swayAmp = (14 + rnd(i, 75) * 26) * u
-            let swayFreq = 0.55 + rnd(i, 76) * 0.55
-            let phase = rnd(i, 77) * 2 * .pi
-            let x = baseX + sin(t * swayFreq + phase) * swayAmp - 35
-            let y = progress * (h + 56) - 28
-            let rx = (4.0 + rnd(i, 78) * 4.4) * u
-            let ry = rx * (0.56 + rnd(i, 79) * 0.16)
-            let envelope = min(1, min(progress / 0.06, (1 - progress) / 0.06))
-            let opacity = (0.84 + rnd(i, 80) * 0.14) * max(0, envelope)
-            let rotateSpeed = 0.7 + rnd(i, 81) * 1.2
-            let direction = i % 2 == 0 ? 1.0 : -1.0
-            let flutter = 0.35 + 0.65 * abs(cos(t * (1.2 + rnd(i, 82) * 1.2) + phase))
-            guard opacity > 0.01 else { continue }
-
-            var petal = context
-            petal.translateBy(x: x, y: y)
-            petal.rotate(by: .radians(t * rotateSpeed * direction + phase))
-            petal.scaleBy(x: flutter, y: 1)
-            let rect = CGRect(x: -rx, y: -ry, width: rx * 2, height: ry * 2)
-            petal.fill(Path(ellipseIn: rect), with: .color(palette[i % palette.count].opacity(opacity)))
-            // A small shine along the petal's upper edge.
-            let shine = CGRect(x: -rx * 0.55, y: -ry * 0.72, width: rx * 0.85, height: ry * 0.45)
-            petal.fill(Path(ellipseIn: shine), with: .color(.white.opacity(0.18 * opacity)))
-        }
-    }
-
-    // MARK: Bokeh
-
-    private static func drawBokeh(
-        _ context: inout GraphicsContext,
-        w: Double, h: Double, u: Double, t: Double, dark: Bool, n: Int
-    ) {
-        let palette: [Color] = [
-            Color(red: 1.0, green: 0.77, blue: 0.45),
-            Color(red: 0.98, green: 0.60, blue: 0.71),
-            Color(red: 0.55, green: 0.82, blue: 1.0),
-            Color(red: 0.77, green: 0.65, blue: 1.0),
-            Color(red: 0.58, green: 0.91, blue: 0.81),
-            Color.white,
-        ]
-        for i in 0..<n {
-            let roll = rnd(i, 91)
-            let radius = (16 + pow(roll, 1.7) * 62) * u
-            let baseX = (rnd(i, 92) * 1.16 - 0.08) * w
-            let baseY = (rnd(i, 93) * 1.12 - 0.06) * h
-            let driftX = (0.035 + rnd(i, 94) * 0.05) * w
-            let driftY = (0.025 + rnd(i, 95) * 0.035) * h
-            let fx = 0.022 + rnd(i, 96) * 0.026
-            let fy = 0.018 + rnd(i, 97) * 0.024
-            let px = rnd(i, 98) * 2 * .pi
-            let py = rnd(i, 99) * 2 * .pi
-            let x = baseX + sin(t * fx + px) * driftX
-            let y = baseY + cos(t * fy + py) * driftY
-            let pulse = 0.82 + 0.18 * sin(t * (0.20 + rnd(i, 100) * 0.25) + px)
-            let alpha = ((dark ? 0.24 : 0.26) + rnd(i, 101) * (dark ? 0.28 : 0.22)) * pulse
-            let color = palette[i % palette.count]
-            let rect = CGRect(x: x - radius, y: y - radius, width: radius * 2, height: radius * 2)
-            let shading = GraphicsContext.Shading.radialGradient(
-                Gradient(stops: [
-                    .init(color: color.opacity(alpha * 0.40), location: 0),
-                    .init(color: color.opacity(alpha * 0.62), location: 0.72),
-                    .init(color: color.opacity(alpha * 0.95), location: 0.90),
-                    .init(color: color.opacity(alpha * 0.35), location: 0.97),
-                    .init(color: color.opacity(0), location: 1),
-                ]),
-                center: CGPoint(x: x, y: y),
-                startRadius: 0,
-                endRadius: radius
-            )
-            context.fill(Path(ellipseIn: rect), with: shading)
         }
     }
 
     // MARK: Rain
 
+    /// Two batched layers (far mist, near streaks) sharing one wind slant so
+    /// every drop travels along the angle it is drawn at, plus small ripples
+    /// where the near drops land.
     private static func drawRain(
         _ context: inout GraphicsContext,
-        w: Double, h: Double, u: Double, t: Double, dark: Bool, n: Int
+        w: Double, h: Double, u: Double, t: Double, dark: Bool,
+        near nearCount: Int, far farCount: Int
     ) {
-        for i in 0..<n {
-            let near = i % 4 == 0
-            let speed = near ? 0.30 + rnd(i, 111) * 0.10 : 0.20 + rnd(i, 111) * 0.11
-            let progress = frac(rnd(i, 112) + t * speed)
-            let baseX = (rnd(i, 113) * 1.10 - 0.05) * w
-            let x = baseX - progress * 46 * u
-            let length = (near ? 20.0 + rnd(i, 114) * 11 : 11 + rnd(i, 114) * 9) * u
-            let y = progress * (h + 70) - 35
-            let envelope = min(1, min(progress / 0.07, (1 - progress) / 0.07))
-            let baseAlpha = near ? 0.60 : 0.38
-            let alpha = baseAlpha * max(0, envelope) * (0.85 + 0.15 * sin(t * 1.3 + Double(i)))
-            let width = (near ? 1.35 : 0.85) * u
-            let color: Color = dark
-                ? Color(red: 0.78, green: 0.88, blue: 0.98).opacity(alpha)
-                : Color.white.opacity(alpha * 0.92)
-            var path = Path()
-            path.move(to: CGPoint(x: x, y: y))
-            path.addLine(to: CGPoint(x: x - length * 0.20, y: y + length))
-            context.stroke(path, with: .color(color), style: StrokeStyle(lineWidth: width, lineCap: .round))
+        // A slow gust sways the shared slant a few degrees.
+        let slant = 0.20 + 0.05 * sin(t * 0.07)
+        let travel = h + 80
+
+        var nearPath = Path()
+        var splashPath = Path()
+        var farPath = Path()
+
+        for i in 0..<nearCount {
+            let speed = 0.32 + rnd(i, 211) * 0.10
+            let progress = frac(rnd(i, 212) + t * speed)
+            let fall = progress * travel
+            let y = fall - 40
+            let x = rnd(i, 213) * (w + 160) - 80 - slant * fall
+            let length = (22 + rnd(i, 214) * 12) * u
+            nearPath.move(to: CGPoint(x: x, y: y))
+            nearPath.addLine(to: CGPoint(x: x - length * slant, y: y + length))
+
+            // A ripple where the drop reaches the bottom edge.
+            if progress > 0.92 {
+                let splashProgress = (progress - 0.92) / 0.08
+                let bottomY = h - 8
+                let splashX = y < bottomY ? x - slant * (bottomY - y) : x
+                let radius = (2.5 + 4.5 * splashProgress) * u
+                splashPath.addEllipse(in: CGRect(
+                    x: splashX - radius,
+                    y: bottomY - radius * 0.35,
+                    width: radius * 2,
+                    height: radius * 0.7
+                ))
+            }
+        }
+
+        for i in 0..<farCount {
+            let speed = 0.17 + rnd(i, 221) * 0.08
+            let progress = frac(rnd(i, 222) + t * speed)
+            let fall = progress * travel
+            let y = fall - 40
+            let x = rnd(i, 223) * (w + 160) - 80 - slant * fall
+            let length = (11 + rnd(i, 224) * 8) * u
+            farPath.move(to: CGPoint(x: x, y: y))
+            farPath.addLine(to: CGPoint(x: x - length * slant, y: y + length))
+        }
+
+        let nearColor = Color.white.opacity(dark ? 0.55 : 0.50)
+        let farColor = Color.white.opacity(dark ? 0.30 : 0.26)
+        context.stroke(farPath, with: .color(farColor),
+                       style: StrokeStyle(lineWidth: 0.8 * u, lineCap: .round))
+        context.stroke(nearPath, with: .color(nearColor),
+                       style: StrokeStyle(lineWidth: 1.3 * u, lineCap: .round))
+        if !splashPath.isEmpty {
+            context.fill(splashPath, with: .color(.white.opacity(0.16)))
         }
     }
 
@@ -618,21 +491,6 @@ private enum MotionPainter {
         guard radius > 0 else { return }
         let rect = CGRect(x: x - radius, y: y - radius, width: radius * 2, height: radius * 2)
         context.fill(Path(ellipseIn: rect), with: .color(color))
-    }
-
-    private static func fillGlow(
-        _ context: inout GraphicsContext,
-        x: Double, y: Double, radius: Double, colors: [Color]
-    ) {
-        guard radius > 0 else { return }
-        let rect = CGRect(x: x - radius, y: y - radius, width: radius * 2, height: radius * 2)
-        let shading = GraphicsContext.Shading.radialGradient(
-            Gradient(colors: colors),
-            center: CGPoint(x: x, y: y),
-            startRadius: 0,
-            endRadius: radius
-        )
-        context.fill(Path(ellipseIn: rect), with: shading)
     }
 
     /// Deterministic pseudo-random value in 0..<1 (stable across launches and devices).

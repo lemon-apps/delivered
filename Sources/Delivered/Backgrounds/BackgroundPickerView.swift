@@ -3,59 +3,38 @@ import SwiftUI
 import UIKit
 
 private enum BackgroundTab: Hashable {
-    case colors
-    case motion
+    case looks
+    case color
     case photo
 }
 
-/// The hue, finish and mood inputs for a custom colour background.
+/// The hue, gradient and tone inputs for a custom colour background.
 private struct ColorControls: Equatable {
     var hue: Double
-    var finish: BackgroundFinish
-    var depth: Double
-    var vibrance: Double
+    var gradient: Double
+    var tone: Double
 
     init(background: ThreadBackground?) {
         if let background, background.kind == .color {
             hue = background.hue
-            finish = background.finish
-            depth = background.depth
-            vibrance = background.vibrance
+            gradient = background.gradient
+            tone = background.tone
         } else {
             hue = 0.60
-            finish = .glow
-            depth = 0.45
-            vibrance = 0.50
+            gradient = 0.55
+            tone = 0.45
         }
     }
 
     var background: ThreadBackground {
-        .color(hue: hue, finish: finish, depth: depth, vibrance: vibrance)
+        .color(hue: hue, gradient: gradient, tone: tone)
     }
 }
 
-private struct BackgroundPreset: Identifiable {
-    let id: String
-    let name: String
-    let background: ThreadBackground?
-
-    static let all: [BackgroundPreset] = [
-        .init(id: "default", name: "Default", background: nil),
-        .init(id: "midnight", name: "Midnight", background: .color(hue: 0.65, finish: .fade, depth: 0.80, vibrance: 0.62)),
-        .init(id: "dusk", name: "Dusk", background: .color(hue: 0.78, finish: .dusk, depth: 0.56, vibrance: 0.64)),
-        .init(id: "sunrise", name: "Sunrise", background: .color(hue: 0.07, finish: .mesh, depth: 0.38, vibrance: 0.78)),
-        .init(id: "ocean", name: "Ocean", background: .color(hue: 0.53, finish: .fade, depth: 0.55, vibrance: 0.72)),
-        .init(id: "sage", name: "Sage", background: .color(hue: 0.33, finish: .mist, depth: 0.42, vibrance: 0.42)),
-        .init(id: "lavender", name: "Lavender", background: .color(hue: 0.75, finish: .mist, depth: 0.32, vibrance: 0.58)),
-        .init(id: "sand", name: "Sand", background: .color(hue: 0.09, finish: .fade, depth: 0.28, vibrance: 0.38)),
-        .init(id: "blossom", name: "Blossom", background: .color(hue: 0.95, finish: .mesh, depth: 0.35, vibrance: 0.64)),
-        .init(id: "graphite", name: "Graphite", background: .color(hue: 0.60, finish: .mesh, depth: 0.62, vibrance: 0.06)),
-    ]
-}
-
-/// Full picker for a thread's background: Color (presets + one hue slider,
-/// five finish chips, two mood sliders), Motion (living backgrounds) and
-/// Photo (library image with dim and blur).
+/// Full picker for a thread's background: Looks (the standard backdrop plus
+/// the live looks — room here for static themed looks later), Color (one hue
+/// slider, Flat → Rich, Light → Dark), and Photo (library image with dim and
+/// blur).
 struct BackgroundPickerView: View {
     @Environment(\.dismiss) private var dismiss
     @Binding private var draft: BackgroundDraft
@@ -78,9 +57,9 @@ struct BackgroundPickerView: View {
         self._controls = State(initialValue: ColorControls(background: initial.background))
         let initialTab: BackgroundTab
         switch initial.background?.kind {
-        case .motion: initialTab = .motion
+        case .color: initialTab = .color
         case .photo: initialTab = .photo
-        default: initialTab = .colors
+        default: initialTab = .looks // the standard backdrop and the live looks
         }
         self._tab = State(initialValue: initialTab)
     }
@@ -92,8 +71,8 @@ struct BackgroundPickerView: View {
                     previewCard
 
                     Picker("Background type", selection: $tab) {
-                        Text("Colors").tag(BackgroundTab.colors)
-                        Text("Motion").tag(BackgroundTab.motion)
+                        Text("Looks").tag(BackgroundTab.looks)
+                        Text("Color").tag(BackgroundTab.color)
                         Text("Photo").tag(BackgroundTab.photo)
                     }
                     .pickerStyle(.segmented)
@@ -101,10 +80,10 @@ struct BackgroundPickerView: View {
                     .accessibilityLabel("Background type")
 
                     switch tab {
-                    case .colors:
-                        colorsTab
-                    case .motion:
-                        motionTab
+                    case .looks:
+                        looksTab
+                    case .color:
+                        colorTab
                     case .photo:
                         photoTab
                     }
@@ -159,258 +138,20 @@ struct BackgroundPickerView: View {
         guard let background = local.background else { return "Default background" }
         switch background.kind {
         case .color:
-            return "\(background.finish.title) color background"
+            return "Custom color background"
         case .motion:
-            return "\(background.effect?.title ?? "Animated") animated background"
+            return "\(background.effect?.title ?? "Live") live background"
         case .photo:
             return "Photo background"
         }
     }
 
-    // MARK: - Colors tab
+    // MARK: - Looks tab
 
-    private var colorsTab: some View {
-        VStack(alignment: .leading, spacing: 16) {
-            VStack(alignment: .leading, spacing: 6) {
-                sectionHeader("Quick Looks")
-                    .padding(.horizontal, 18)
-                ScrollView(.horizontal, showsIndicators: false) {
-                    HStack(spacing: 6) {
-                        ForEach(BackgroundPreset.all) { preset in
-                            presetTile(preset)
-                        }
-                    }
-                    .padding(.horizontal, 12)
-                    .padding(.vertical, 8)
-                }
-            }
-            customColorCard
-                .padding(.horizontal, 16)
-        }
-    }
-
-    private func sectionHeader(_ title: String) -> some View {
-        Text(title)
-            .font(.footnote.weight(.semibold))
-            .foregroundStyle(.secondary)
-    }
-
-    private func presetTile(_ preset: BackgroundPreset) -> some View {
-        let selected = local.background == preset.background
-        return Button {
-            selectPreset(preset)
-        } label: {
-            VStack(spacing: 6) {
-                ZStack(alignment: .topTrailing) {
-                    ThreadBackgroundView(background: preset.background, animated: false)
-                        .frame(width: 72, height: 94)
-                        .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
-                        .overlay {
-                            RoundedRectangle(cornerRadius: 16, style: .continuous)
-                                .strokeBorder(
-                                    selected ? Palette.bubble : Color.white.opacity(0.30),
-                                    lineWidth: selected ? 2.5 : 1
-                                )
-                        }
-                        .shadow(color: .black.opacity(0.10), radius: 4, y: 2)
-
-                    if selected {
-                        Image(systemName: "checkmark.circle.fill")
-                            .font(.system(size: 19, weight: .semibold))
-                            .symbolRenderingMode(.palette)
-                            .foregroundStyle(.white, Palette.bubble)
-                            .shadow(color: .black.opacity(0.20), radius: 2, y: 1)
-                            .offset(x: 6, y: -6)
-                    }
-                }
-                .frame(width: 72, height: 94)
-
-                Text(preset.name)
-                    .font(.caption2.weight(selected ? .semibold : .regular))
-                    .foregroundStyle(selected ? .primary : .secondary)
-                    .lineLimit(1)
-            }
-            .frame(width: 80)
-            .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-        .accessibilityLabel("\(preset.name) background")
-        .accessibilityAddTraits(selected ? .isSelected : [])
-    }
-
-    private func selectPreset(_ preset: BackgroundPreset) {
-        if let background = preset.background {
-            controls = ColorControls(background: background)
-        } else {
-            controls = ColorControls(background: nil)
-        }
-        setNonPhotoBackground(preset.background)
-    }
-
-    private var customColorCard: some View {
-        VStack(alignment: .leading, spacing: 16) {
-            HStack(alignment: .center, spacing: 8) {
-                Text("Custom Color")
-                    .font(.subheadline.weight(.semibold))
-                Spacer(minLength: 8)
-                Button {
-                    matchAvatar()
-                } label: {
-                    Label("Match Avatar", systemImage: "eyedropper")
-                        .font(.caption.weight(.semibold))
-                        .foregroundStyle(.primary)
-                        .padding(.horizontal, 10)
-                        .padding(.vertical, 6)
-                        .background(Color.primary.opacity(0.06), in: Capsule())
-                }
-                .buttonStyle(.plain)
-                .disabled(avatarHue == nil)
-                .opacity(avatarHue == nil ? 0.4 : 1)
-                .accessibilityLabel("Match avatar color")
-                .accessibilityHint("Sets the hue from this person's avatar")
-            }
-
-            HueSlider(hue: Binding(
-                get: { controls.hue },
-                set: { newValue in
-                    controls.hue = ThreadBackground.wrapHue(newValue)
-                    applyControls()
-                }
-            ))
-
-            VStack(alignment: .leading, spacing: 8) {
-                Text("Finish")
-                    .font(.caption.weight(.semibold))
-                    .foregroundStyle(.secondary)
-                HStack(spacing: 6) {
-                    ForEach(BackgroundFinish.allCases) { finish in
-                        finishChip(finish)
-                    }
-                }
-            }
-
-            VStack(spacing: 14) {
-                moodSlider(
-                    title: "Depth",
-                    valueLabel: depthLabel,
-                    value: Binding(
-                        get: { controls.depth },
-                        set: { newValue in
-                            controls.depth = newValue
-                            applyControls()
-                        }
-                    )
-                )
-                moodSlider(
-                    title: "Calm ↔ Vivid",
-                    valueLabel: vibranceLabel,
-                    value: Binding(
-                        get: { controls.vibrance },
-                        set: { newValue in
-                            controls.vibrance = newValue
-                            applyControls()
-                        }
-                    )
-                )
-            }
-        }
-        .padding(16)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 24, style: .continuous))
-    }
-
-    private func finishChip(_ finish: BackgroundFinish) -> some View {
-        let selected = controls.finish == finish
-        return Button {
-            controls.finish = finish
-            applyControls()
-        } label: {
-            HStack(spacing: 4) {
-                ThreadBackgroundView(
-                    background: .color(
-                        hue: controls.hue,
-                        finish: finish,
-                        depth: controls.depth,
-                        vibrance: controls.vibrance
-                    ),
-                    animated: false
-                )
-                .frame(width: 15, height: 15)
-                .clipShape(Circle())
-                .overlay {
-                    Circle().strokeBorder(.white.opacity(0.5), lineWidth: 0.5)
-                }
-
-                Text(finish.title)
-                    .font(.caption2.weight(.semibold))
-                    .foregroundStyle(selected ? .primary : .secondary)
-                    .lineLimit(1)
-            }
-            .padding(.horizontal, 4)
-            .frame(maxWidth: .infinity)
-            .frame(height: 36)
-            .background(
-                selected ? Palette.bubble.opacity(0.20) : Color.primary.opacity(0.05),
-                in: Capsule()
-            )
-            .overlay {
-                Capsule()
-                    .strokeBorder(selected ? Palette.bubble.opacity(0.75) : .clear, lineWidth: 1.2)
-            }
-            .contentShape(Capsule())
-        }
-        .buttonStyle(.plain)
-        .accessibilityLabel("\(finish.title) finish")
-        .accessibilityAddTraits(selected ? .isSelected : [])
-    }
-
-    private func moodSlider(
-        title: String,
-        valueLabel: String,
-        value: Binding<Double>
-    ) -> some View {
-        VStack(alignment: .leading, spacing: 4) {
-            HStack {
-                Text(title)
-                    .font(.caption.weight(.semibold))
-                    .foregroundStyle(.secondary)
-                Spacer()
-                Text(valueLabel)
-                    .font(.caption.weight(.medium))
-                    .foregroundStyle(.secondary)
-            }
-            Slider(value: value, in: 0...1)
-                .tint(Color(hue: ThreadBackground.wrapHue(controls.hue), saturation: 0.62, brightness: 0.95))
-                .accessibilityLabel(title)
-                .accessibilityValue(valueLabel)
-        }
-    }
-
-    private var depthLabel: String {
-        if controls.depth < 0.34 { return "Airy" }
-        if controls.depth < 0.67 { return "Balanced" }
-        return "Deep"
-    }
-
-    private var vibranceLabel: String {
-        if controls.vibrance < 0.34 { return "Calm" }
-        if controls.vibrance < 0.67 { return "Balanced" }
-        return "Vivid"
-    }
-
-    private func applyControls() {
-        setNonPhotoBackground(controls.background)
-    }
-
-    private func matchAvatar() {
-        guard let avatarHue else { return }
-        controls.hue = avatarHue
-        applyControls()
-    }
-
-    // MARK: - Motion tab
-
-    private var motionTab: some View {
+    /// The standard backdrop first, then the live looks. The tab is
+    /// deliberately generic ("Looks") so static themed looks — a candy cane,
+    /// say — can join this grid later without motion.
+    private var looksTab: some View {
         VStack(alignment: .leading, spacing: 12) {
             LazyVGrid(
                 columns: [
@@ -419,18 +160,62 @@ struct BackgroundPickerView: View {
                 ],
                 spacing: 12
             ) {
+                defaultCard
                 ForEach(MotionEffect.ordered()) { effect in
                     motionCard(effect)
                 }
             }
 
-            Text("Living backgrounds pause when you leave the app and become still with Reduce Motion.")
+            Text("Live looks pause when you leave the app and become still with Reduce Motion.")
                 .font(.footnote)
                 .foregroundStyle(.secondary)
                 .padding(.horizontal, 4)
                 .padding(.top, 2)
         }
         .padding(.horizontal, 16)
+    }
+
+    private var defaultCard: some View {
+        let selected = local.background == nil
+        return Button {
+            setNonPhotoBackground(nil)
+        } label: {
+            ZStack(alignment: .bottomLeading) {
+                ThreadBackgroundView(background: nil, animated: false)
+
+                Text("Default")
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(.primary)
+                    .padding(.horizontal, 10)
+                    .padding(.vertical, 5)
+                    .glassEffect(.regular, in: .capsule)
+                    .padding(10)
+            }
+            .frame(height: 156)
+            .frame(maxWidth: .infinity)
+            .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
+            .overlay {
+                RoundedRectangle(cornerRadius: 22, style: .continuous)
+                    .strokeBorder(
+                        selected ? Color.white.opacity(0.95) : Color.white.opacity(0.22),
+                        lineWidth: selected ? 3 : 1
+                    )
+            }
+            .overlay(alignment: .topTrailing) {
+                if selected {
+                    Image(systemName: "checkmark.circle.fill")
+                        .font(.system(size: 24, weight: .semibold))
+                        .symbolRenderingMode(.palette)
+                        .foregroundStyle(.white, Palette.bubble)
+                        .shadow(color: .black.opacity(0.22), radius: 3, y: 1)
+                        .padding(9)
+                }
+            }
+            .shadow(color: .black.opacity(0.12), radius: 7, y: 3)
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("Default background")
+        .accessibilityAddTraits(selected ? .isSelected : [])
     }
 
     private func motionCard(_ effect: MotionEffect) -> some View {
@@ -444,7 +229,7 @@ struct BackgroundPickerView: View {
                 ThreadBackgroundView(
                     background: .motion(effect),
                     densityScale: 0.5,
-                    maxFPS: 20
+                    maxFPS: 30
                 )
 
                 Text(effect.title)
@@ -476,21 +261,131 @@ struct BackgroundPickerView: View {
                 }
             }
             .overlay(alignment: .topLeading) {
-                if inSeason {
-                    Text("In season")
-                        .font(.caption2.weight(.semibold))
-                        .foregroundStyle(.primary)
-                        .padding(.horizontal, 8)
-                        .padding(.vertical, 4)
-                        .glassEffect(.regular, in: .capsule)
-                        .padding(9)
-                }
+                Text(inSeason ? "Live · In season" : "Live")
+                    .font(.caption2.weight(.semibold))
+                    .foregroundStyle(.primary)
+                    .padding(.horizontal, 8)
+                    .padding(.vertical, 4)
+                    .glassEffect(.regular, in: .capsule)
+                    .padding(9)
             }
             .shadow(color: .black.opacity(0.12), radius: 7, y: 3)
         }
         .buttonStyle(.plain)
         .accessibilityLabel("\(effect.title) background")
         .accessibilityAddTraits(selected ? .isSelected : [])
+    }
+
+    // MARK: - Color tab
+
+    private var colorTab: some View {
+        customColorCard
+            .padding(.horizontal, 16)
+    }
+
+    private var customColorCard: some View {
+        VStack(alignment: .leading, spacing: 16) {
+            HStack(alignment: .center, spacing: 8) {
+                Text("Color")
+                    .font(.subheadline.weight(.semibold))
+                Spacer(minLength: 8)
+                Button {
+                    matchAvatar()
+                } label: {
+                    Label("Match Avatar", systemImage: "eyedropper")
+                        .font(.caption.weight(.semibold))
+                        .foregroundStyle(.primary)
+                        .padding(.horizontal, 10)
+                        .padding(.vertical, 6)
+                        .background(Color.primary.opacity(0.06), in: Capsule())
+                }
+                .buttonStyle(.plain)
+                .disabled(avatarHue == nil)
+                .opacity(avatarHue == nil ? 0.4 : 1)
+                .accessibilityLabel("Match avatar color")
+                .accessibilityHint("Sets the hue from this person's avatar")
+            }
+
+            HueSlider(hue: Binding(
+                get: { controls.hue },
+                set: { newValue in
+                    controls.hue = ThreadBackground.wrapHue(newValue)
+                    applyControls()
+                }
+            ))
+
+            VStack(spacing: 14) {
+                moodSlider(
+                    title: "Gradient",
+                    valueLabel: gradientLabel,
+                    value: Binding(
+                        get: { controls.gradient },
+                        set: { newValue in
+                            controls.gradient = newValue
+                            applyControls()
+                        }
+                    )
+                )
+                moodSlider(
+                    title: "Light ↔ Dark",
+                    valueLabel: toneLabel,
+                    value: Binding(
+                        get: { controls.tone },
+                        set: { newValue in
+                            controls.tone = newValue
+                            applyControls()
+                        }
+                    )
+                )
+            }
+        }
+        .padding(16)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 24, style: .continuous))
+    }
+
+    private func moodSlider(
+        title: String,
+        valueLabel: String,
+        value: Binding<Double>
+    ) -> some View {
+        VStack(alignment: .leading, spacing: 4) {
+            HStack {
+                Text(title)
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(.secondary)
+                Spacer()
+                Text(valueLabel)
+                    .font(.caption.weight(.medium))
+                    .foregroundStyle(.secondary)
+            }
+            Slider(value: value, in: 0...1)
+                .tint(Color(hue: ThreadBackground.wrapHue(controls.hue), saturation: 0.62, brightness: 0.95))
+                .accessibilityLabel(title)
+                .accessibilityValue(valueLabel)
+        }
+    }
+
+    private var gradientLabel: String {
+        if controls.gradient < 0.34 { return "Flat" }
+        if controls.gradient < 0.67 { return "Soft" }
+        return "Rich"
+    }
+
+    private var toneLabel: String {
+        if controls.tone < 0.34 { return "Light" }
+        if controls.tone < 0.67 { return "Medium" }
+        return "Dark"
+    }
+
+    private func applyControls() {
+        setNonPhotoBackground(controls.background)
+    }
+
+    private func matchAvatar() {
+        guard let avatarHue else { return }
+        controls.hue = avatarHue
+        applyControls()
     }
 
     // MARK: - Photo tab
