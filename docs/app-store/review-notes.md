@@ -35,7 +35,9 @@ How to test:
    themes, their photo wallpapers, and all selections stay on this device and travel in Export
    Everything. Nothing is fetched; no events, relays, or downloads are involved.
 2. Open the thread and tap the microphone button to record a voice memo. The first time, iOS asks
-   for microphone permission. Tap the stop button to finish; the memo appears as a bubble.
+   for microphone permission. Tap the stop button to finish; the memo appears as a bubble. While
+   recording, the screen is kept awake so auto-lock doesn't interrupt the memo; if AirPods or a
+   Bluetooth headset are connected, their mic is used.
 3. Tap play on a bubble to listen to a voice memo; tap again to pause, or tap/drag the waveform
    to scrub. Transcripts are expanded by default; tap the chevron on a memo to collapse or expand
    its transcript. (On-device transcription uses Apple's Speech framework and is available on
@@ -60,7 +62,8 @@ How to test:
    to pan, and swipe down to dismiss.
 6. Tapping the gray voice-memo bars inside the message field starts recording; a live waveform,
    timer, cancel (×) and red stop button appear inside the same capsule. Cancel discards; stop
-   saves. Calls/Siri/locking/backgrounding stop and save a partial memo labeled “Interrupted”.
+   saves. Auto-lock is prevented during recording; calls/Siri/backgrounding/manual locking stop
+   and save a partial memo labeled “Interrupted”.
 7. Tap the gear (Settings) at the top right of the main screen → Export Everything to create a
    zip backup via the system share sheet (includes audio, transcripts, messages, photos,
    avatars, conversation themes, custom themes and their photo wallpapers, checklist state, link
@@ -77,7 +80,9 @@ How to test:
 10. Long-press a message and choose Select to enter selection mode with that message ticked.
     Tap other messages to tick them, then Copy puts their typed text and transcripts on the
     clipboard in chronological order, one per line (voice memos without a transcript copy a
-    short placeholder); Delete asks for confirmation before removing the selected items. Select
+    short placeholder); Delete asks for confirmation before removing the selected items. Combine
+    merges selected text messages into one bubble separated by new lines, or selected voice
+    memos into one memo in order with a 0.5 s pause between clips (one kind at a time). Select
     All / Deselect All and Done are in the bar.
 11. To-do shorthand: type a message whose non-empty lines each start with `--` (for example
     `-- Water the plants`, Return, `-- Call Mom`) and tap the send arrow. iPhone Smart

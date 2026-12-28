@@ -34,6 +34,7 @@ struct ThreadView: View {
     @State private var isSelecting = false
     @State private var selectedMessageIDs: Set<UUID> = []
     @State private var isConfirmingBulkDelete = false
+    @State private var isCombining = false
     @State private var toastMessage: String?
     @State private var copyFeedbackTrigger = 0
 
@@ -75,6 +76,7 @@ struct ThreadView: View {
                             .fontWeight(.semibold)
                             .foregroundStyle(.primary)
                             .tint(.primary)
+                            .disabled(isCombining)
                     }
                 }
             }
@@ -857,6 +859,7 @@ struct ThreadView: View {
     }
 
     private func copySelected() {
+        guard !isCombining else { return }
         let selected = selectedMessages
         guard !selected.isEmpty else { return }
         let parts = selected.compactMap(copyText(for:))
@@ -935,6 +938,7 @@ struct ThreadView: View {
     }
 
     private func deleteSelected() {
+        guard !isCombining else { return }
         let selected = selectedMessages
         for message in selected {
             if model.isActive(message) {
@@ -947,56 +951,74 @@ struct ThreadView: View {
 
     private var selectionBar: some View {
         GlassEffectContainer(spacing: 10) {
-            HStack(spacing: 10) {
+            HStack(spacing: 8) {
                 Button {
                     toggleSelectAll()
                 } label: {
-                    Text(allSelected ? "Deselect All" : "Select All")
-                        .themeFont(.subheadline, weight: .semibold)
+                    Image(systemName: allSelected ? "checkmark.circle.fill" : "checkmark.circle")
+                        .font(.system(size: 20, weight: .semibold))
                         .foregroundStyle(theme.textColor)
-                        .padding(.horizontal, 14)
-                        .frame(height: 42)
-                        .contentShape(Capsule())
+                        .frame(width: 42, height: 42)
+                        .contentShape(Circle())
                 }
                 .buttonStyle(.plain)
-                .glassEffect(.regular.interactive(), in: .capsule)
+                .glassEffect(.regular.interactive(), in: .circle)
+                .disabled(isCombining)
+                .opacity(isCombining ? 0.45 : 1)
                 .accessibilityLabel(allSelected ? "Deselect all messages" : "Select all messages")
 
                 Spacer(minLength: 0)
 
                 Button {
-                    copySelected()
+                    combineSelected()
                 } label: {
-                    Label(
-                        selectedMessageIDs.isEmpty ? "Copy" : "Copy \(selectedMessageIDs.count)",
-                        systemImage: "doc.on.doc"
-                    )
-                    .themeFont(.subheadline, weight: .semibold)
-                    .foregroundStyle(theme.bubbleForegroundColor)
-                    .padding(.horizontal, 14)
-                    .frame(height: 42)
-                    .contentShape(Capsule())
+                    Text(isCombining ? "Combining…" : "Combine")
+                        .themeFont(.subheadline, weight: .semibold)
+                        .foregroundStyle(theme.bubbleForegroundColor)
+                        .lineLimit(1)
+                        .padding(.horizontal, 12)
+                        .frame(height: 42)
+                        .contentShape(Capsule())
                 }
                 .buttonStyle(.plain)
                 .glassEffect(.regular.tint(theme.accentColor).interactive(), in: .capsule)
-                .disabled(selectedMessageIDs.isEmpty)
-                .opacity(selectedMessageIDs.isEmpty ? 0.45 : 1)
+                .disabled(selectedMessageIDs.count < 2 || isCombining)
+                .opacity(selectedMessageIDs.count < 2 || isCombining ? 0.45 : 1)
+                .accessibilityLabel("Combine selected messages")
+                .accessibilityHint("Combines selected text messages or selected voice memos in order")
+
+                Button {
+                    copySelected()
+                } label: {
+                    Text(selectedMessageIDs.isEmpty ? "Copy" : "Copy \(selectedMessageIDs.count)")
+                        .themeFont(.subheadline, weight: .semibold)
+                        .foregroundStyle(theme.textColor)
+                        .lineLimit(1)
+                        .padding(.horizontal, 12)
+                        .frame(height: 42)
+                        .contentShape(Capsule())
+                }
+                .buttonStyle(.plain)
+                .glassEffect(.regular.interactive(), in: .capsule)
+                .disabled(selectedMessageIDs.isEmpty || isCombining)
+                .opacity(selectedMessageIDs.isEmpty || isCombining ? 0.45 : 1)
                 .accessibilityLabel("Copy selected messages in order")
 
                 Button {
                     isConfirmingBulkDelete = true
                 } label: {
-                    Label("Delete", systemImage: "trash")
+                    Text("Delete")
                         .themeFont(.subheadline, weight: .semibold)
                         .foregroundStyle(.white)
-                        .padding(.horizontal, 14)
+                        .lineLimit(1)
+                        .padding(.horizontal, 12)
                         .frame(height: 42)
                         .contentShape(Capsule())
                 }
                 .buttonStyle(.plain)
                 .glassEffect(.regular.tint(.red).interactive(), in: .capsule)
-                .disabled(selectedMessageIDs.isEmpty)
-                .opacity(selectedMessageIDs.isEmpty ? 0.45 : 1)
+                .disabled(selectedMessageIDs.isEmpty || isCombining)
+                .opacity(selectedMessageIDs.isEmpty || isCombining ? 0.45 : 1)
                 .accessibilityLabel("Delete selected messages")
             }
         }
@@ -1012,6 +1034,118 @@ struct ThreadView: View {
         } message: {
             Text("This removes the selected recordings, transcripts, photos, and messages. This can’t be undone.")
         }
+    }
+
+    // MARK: - Combining
+
+    private enum CombineKind {
+        case text
+        case voice
+    }
+
+    private var selectionCombineKind: CombineKind? {
+        let selected = selectedMessages
+        guard selected.count >= 2 else { return nil }
+        let allText = selected.allSatisfy { message in
+            guard message.audioFileName == nil, message.imageFileName == nil,
+                  let text = message.text?.trimmingCharacters(in: .whitespacesAndNewlines) else {
+                return false
+            }
+            return !text.isEmpty
+        }
+        if allText { return .text }
+        let allVoice = selected.allSatisfy { message in
+            message.audioFileName != nil && message.imageFileName == nil
+        }
+        return allVoice ? .voice : nil
+    }
+
+    private func combineSelected() {
+        guard !isCombining else { return }
+        let selected = selectedMessages
+        guard selected.count >= 2 else { return }
+        if selected.contains(where: { $0.imageFileName != nil }) {
+            model.alertMessage = "Photos can’t be combined. Select text messages or voice memos."
+            return
+        }
+        switch selectionCombineKind {
+        case .text:
+            combineTextMessages(selected)
+        case .voice:
+            combineVoiceMessages(selected)
+        case nil:
+            model.alertMessage = "Combine works on either text messages or voice memos, not both. Select one kind and try again."
+        }
+    }
+
+    private func combineTextMessages(_ selected: [Message]) {
+        let texts = selected.compactMap {
+            $0.text?.trimmingCharacters(in: .whitespacesAndNewlines)
+        }.filter { !$0.isEmpty }
+        guard texts.count == selected.count else { return }
+        let combinedText = texts.joined(separator: "\n")
+        let combined = Message(text: combinedText, createdAt: Date(), contact: contact)
+        context.insert(combined)
+        do {
+            try context.save()
+        } catch {
+            context.delete(combined)
+            model.alertMessage = "Those messages couldn’t be combined: \(error.localizedDescription)"
+            return
+        }
+        for message in selected {
+            Library.delete(message: message, in: context)
+        }
+        if linkPreviewsEnabled,
+           let urlString = LinkPreviewExtractor.firstPreviewURLString(in: combinedText) {
+            let messageID = combined.id
+            Task { @MainActor in
+                await LinkPreviewLoader.load(for: messageID, urlString: urlString, in: context)
+            }
+        }
+        exitSelection()
+        announceCombine("Combined \(selected.count) messages")
+    }
+
+    private func combineVoiceMessages(_ selected: [Message]) {
+        let fileNames = selected.compactMap(\.audioFileName)
+        guard fileNames.count == selected.count else { return }
+        model.stopPlayback()
+        isCombining = true
+        Task { @MainActor in
+            defer { isCombining = false }
+            do {
+                let result = try await AudioCombiner.combine(fileNames: fileNames)
+                let combined = Message(
+                    audioFileName: result.fileName,
+                    duration: result.duration,
+                    createdAt: Date(),
+                    contact: contact
+                )
+                context.insert(combined)
+                do {
+                    try context.save()
+                } catch {
+                    context.delete(combined)
+                    try? FileManager.default.removeItem(at: AudioFiles.url(for: result.fileName))
+                    throw error
+                }
+                for message in selected {
+                    Library.delete(message: message, in: context)
+                }
+                model.transcribeNewMessage(combined, in: context)
+                exitSelection()
+                announceCombine("Combined \(selected.count) memos")
+            } catch {
+                model.alertMessage = "Those memos couldn’t be combined: \(error.localizedDescription)"
+            }
+        }
+    }
+
+    private func announceCombine(_ confirmation: String) {
+        copyFeedbackTrigger += 1
+        UIAccessibility.post(notification: .announcement, argument: confirmation)
+        showToast(confirmation)
     }
 
     // MARK: - Picking photos and files

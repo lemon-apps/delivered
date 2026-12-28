@@ -44,7 +44,7 @@ Delivered feels at home on iPhone: Liquid Glass chrome, iMessage-blue bubbles, a
 
 | | |
 |---|---|
-| **Talk** | Record voice memos with one tap, or type in the same thread with the native iOS keyboard. The keyboard Return key adds a new line; the arrow sends. Voice memos show a live waveform while recording and a scrubbable waveform with progress during playback. |
+| **Talk** | Record voice memos with one tap, or type in the same thread with the native iOS keyboard. The keyboard Return key adds a new line; the arrow sends. Voice memos show a live waveform while recording and a scrubbable waveform with progress during playback. When AirPods or another Bluetooth headset is connected, its mic is used; the screen stays awake while recording so auto-lock doesn’t interrupt a memo. |
 | **Checklists** | Start each line with `--` to send a tappable to-do bubble — `-- Water the plants` on one line, `-- Call Mom` on the next. iPhone Smart Punctuation’s em/en dash works too. Tap an item to strike it through; tap again to undo. Done state is saved with the message. |
 | **Read** | On supported devices, voice memos are transcribed on your iPhone. Transcripts open by default, an animated indicator shows while transcription is running, and silent memos say “No audio detected.” Tap the chevron to collapse or expand a transcript. |
 | **Find** | Search across memos, transcripts, messages, names and dates. |
@@ -64,7 +64,7 @@ Delivered feels at home on iPhone: Liquid Glass chrome, iMessage-blue bubbles, a
   <img src="docs/feature-screenshots/selection-copy.png" width="300" alt="Selection mode with blue checkmarks, Copy and Delete buttons">
 </p>
 
-Long-press a message and choose **Select** — that message is ticked and selection mode opens. Tick any other memos and messages you want, then **Copy** puts their typed text and transcripts on the clipboard in chronological order, one per line — ready to paste straight into an agent or another app. Voice memos without a transcript copy a short placeholder so the order stays clear. **Delete** asks for confirmation before removing anything.
+Long-press a message and choose **Select** — that message is ticked and selection mode opens. Tick any other memos and messages you want, then **Copy** puts their typed text and transcripts on the clipboard in chronological order, one per line — ready to paste straight into an agent or another app. Voice memos without a transcript copy a short placeholder so the order stays clear. **Combine** joins selected text messages into one bubble with a new line between them, or appends selected voice memos in order with a short pause between them (choose one kind at a time). **Delete** asks for confirmation before removing anything.
 
 Need just one thing? The same long-press menu has **Copy** first, then **Select**, then **Delete**. Every delete asks for confirmation first.
 

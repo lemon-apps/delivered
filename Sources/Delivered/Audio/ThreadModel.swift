@@ -3,6 +3,7 @@ import Combine
 import Foundation
 import os
 import SwiftData
+import UIKit
 
 private let transcriptionFailureLog = Logger(subsystem: "io.github.lemon-apps.delivered", category: "Transcription")
 
@@ -72,6 +73,7 @@ final class ThreadModel: ObservableObject {
         let url = recordingURL
         recordingURL = nil
         isRecording = false
+        setIdleTimerDisabled(false)
         recordingElapsed = 0
         recordingLevels = []
 
@@ -107,14 +109,21 @@ final class ThreadModel: ObservableObject {
             try AudioFiles.prepareDirectory()
 
             // Recording needs a session that both records and plays, out the speaker.
-            try session.setCategory(.playAndRecord, mode: .default, options: [.defaultToSpeaker])
+            // Allow Bluetooth HFP so AirPods and other headsets can provide the mic.
+            try session.setCategory(
+                .playAndRecord,
+                mode: .default,
+                options: [.defaultToSpeaker, .allowBluetoothHFP]
+            )
             try session.setActive(true)
+            preferBluetoothInput()
 
             let url = AudioFiles.url(for: AudioFiles.newFileName())
             let recorder = try AVAudioRecorder(url: url, settings: recordingSettings)
             recorder.isMeteringEnabled = true
             guard recorder.record() else {
                 isRecording = false
+                setIdleTimerDisabled(false)
                 recordingElapsed = 0
                 recordingLevels = []
                 try? session.setActive(false, options: .notifyOthersOnDeactivation)
@@ -123,6 +132,7 @@ final class ThreadModel: ObservableObject {
             }
 
             self.recorder = recorder
+            setIdleTimerDisabled(true)
             recordingURL = url
             pendingContact = contact
             pendingContext = context
@@ -148,6 +158,7 @@ final class ThreadModel: ObservableObject {
             }
         } catch {
             isRecording = false
+            setIdleTimerDisabled(false)
             recordingElapsed = 0
             recordingLevels = []
             try? session.setActive(false, options: .notifyOthersOnDeactivation)
@@ -155,9 +166,29 @@ final class ThreadModel: ObservableObject {
         }
     }
 
+    /// Keep the AirPods (or other Bluetooth headset) mic when one is connected;
+    /// otherwise let the session use its normal route.
+    private func preferBluetoothInput() {
+        let inputs = session.availableInputs ?? []
+        if let bluetooth = inputs.first(where: { $0.portType == .bluetoothHFP }) {
+            try? session.setPreferredInput(bluetooth)
+        } else {
+            try? session.setPreferredInput(nil)
+        }
+    }
+
+    /// Keep the screen from auto-locking while a memo is being recorded, so
+    /// the recording isn't interrupted by the phone going to sleep.
+    private func setIdleTimerDisabled(_ disabled: Bool) {
+        if UIApplication.shared.isIdleTimerDisabled != disabled {
+            UIApplication.shared.isIdleTimerDisabled = disabled
+        }
+    }
+
     private func finishRecording(interrupted: Bool) {
         recordingTask?.cancel()
         recordingTask = nil
+        setIdleTimerDisabled(false)
 
         guard let recorder else {
             // Recording was cancelled/interrupted while still starting up.
@@ -230,6 +261,11 @@ final class ThreadModel: ObservableObject {
         for message in messages where message.audioFileName != nil && message.transcript == nil {
             startTranscription(for: message, in: context)
         }
+    }
+
+    /// Start on-device transcription for a memo created by combining others.
+    func transcribeNewMessage(_ message: Message, in context: ModelContext) {
+        startTranscription(for: message, in: context)
     }
 
     private func startTranscription(for message: Message, in context: ModelContext) {

@@ -160,6 +160,13 @@ From [`listing.md`](listing.md):
   returned the conversation to Glass and removed the wallpaper file, and a v7 export/restore
   round-trip brought back the custom theme, its photo wallpaper and the conversation using it.
   Test theme, conversation edits, wallpaper file and export zip were cleaned up afterwards.
+- **Recording + Combine** were verified in the simulator: selecting two existing voice memos and
+  combining appended them in chronological order with a 0.5 s pause into one valid `.m4a`
+  (12 s + 7 s → 22.45 s) and removed the originals; selecting two text messages combined them into
+  one bubble with a newline separator; mixing text and voice memos showed the one-kind hint. The
+  AirPods/Bluetooth mic preference (`.allowBluetoothHFP` + preferred Bluetooth input) and the
+  screen wake-lock (`isIdleTimerDisabled` while recording) need a physical iPhone with AirPods to
+  confirm.
 - **To-do `--` shorthand** was verified in the simulator: typing `-- item` lines with the
   software keyboard (Return adds a new line, arrow sends), sending as a checklist bubble, tapping
   items to strike/undo, state surviving relaunch, rendering in Glass and themed conversations,

@@ -35,7 +35,7 @@ WHAT YOU CAN DO
 • Share: attach photos from your photo library, take a photo, or choose an image file; tap a photo to zoom and pan.
 • Read: on supported devices, voice memos are transcribed on your iPhone — transcripts open automatically, and you can tap the chevron to hide one.
 • Find: search across your memos, transcripts, messages, names, and dates.
-• Gather: select memos and messages to copy their text and transcripts in order — ready to paste into another app — or delete them with a confirmation. Long-press any message, transcript, or photo to copy or delete that single item.
+• Gather: select memos and messages to copy their text and transcripts in order — ready to paste into another app — or combine selected text messages into one, or selected voice memos into one with a short pause between them. Delete with a confirmation; long-press any message, transcript, or photo to copy or delete that single item.
 • Keep people close: add a photo, or pick any emoji from the emoji keyboard with a background color, and pin the people you talk to most.
 • Make each conversation yours: give any thread its own theme — Glass (the default iOS glass look), Ditto-style presets like Pink, Kawaii, MS Paint, Ocean, Galaxy, Forest, Sky, Motherboard, Clear Sky Vibes, Quiet Horizon, Silent Torii, and The Quest, or a custom theme you build with your own font, background, text and bubble colors, and a bundled or photo wallpaper.
 • Preview links: when Link Previews is on, links you send show a card with a title, description, and image fetched directly from the website. Turn it off in Settings to send plain links with no network requests.
