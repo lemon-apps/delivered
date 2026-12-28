@@ -65,7 +65,7 @@ struct ImportSummary {
 ///
 ///     export.json   everything, machine-readable
 ///     index.md      the same thing in readable Markdown
-///     audio/        every voice memo (.m4a)
+///     audio/        every voice memo (.wav or .m4a)
 ///     photos/       contact photos, if any
 ///     images/       attached photos and GIFs
 ///     previews/     link preview images

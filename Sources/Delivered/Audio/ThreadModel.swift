@@ -36,12 +36,16 @@ final class ThreadModel: ObservableObject {
     private var transcriptionTasks: [UUID: Task<Void, Never>] = [:]
     private var failedTranscriptions: Set<UUID> = []
 
-    /// MPEG-4 AAC in an .m4a container: small files, play everywhere.
+    /// Linear PCM in a .wav container: larger than AAC, but even an
+    /// interrupted or killed recording can be repaired from the raw samples.
     private let recordingSettings: [String: Any] = [
-        AVFormatIDKey: Int(kAudioFormatMPEG4AAC),
+        AVFormatIDKey: Int(kAudioFormatLinearPCM),
         AVSampleRateKey: 44_100.0,
         AVNumberOfChannelsKey: 1,
-        AVEncoderAudioQualityKey: AVAudioQuality.high.rawValue,
+        AVLinearPCMBitDepthKey: 16,
+        AVLinearPCMIsFloatKey: false,
+        AVLinearPCMIsBigEndianKey: false,
+        AVLinearPCMIsNonInterleaved: false,
     ]
 
     // MARK: - Recording
@@ -118,7 +122,7 @@ final class ThreadModel: ObservableObject {
             try session.setActive(true)
             preferBluetoothInput()
 
-            let url = AudioFiles.url(for: AudioFiles.newFileName())
+            let url = AudioFiles.url(for: AudioFiles.newRecordingFileName())
             let recorder = try AVAudioRecorder(url: url, settings: recordingSettings)
             recorder.isMeteringEnabled = true
             guard recorder.record() else {
@@ -225,6 +229,7 @@ final class ThreadModel: ObservableObject {
             return
         }
 
+        AudioFiles.repairWAVIfNeeded(url)
         AudioFiles.protect(url)
         RecordingJournal.clear()
 
@@ -391,7 +396,7 @@ final class ThreadModel: ObservableObject {
                 }
             }
         } catch {
-            alertMessage = "This memo could not be played: \(error.localizedDescription)"
+            alertMessage = "This memo’s audio couldn’t be played. It may not have finished saving when the recording was interrupted."
         }
     }
 

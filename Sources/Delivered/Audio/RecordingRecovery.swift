@@ -20,6 +20,7 @@ enum RecordingRecovery {
             return
         }
 
+        AudioFiles.repairWAVIfNeeded(url)
         let duration = audioDuration(of: url)
         guard duration >= 0.3 else {
             try? FileManager.default.removeItem(at: url)

@@ -166,7 +166,10 @@ From [`listing.md`](listing.md):
   one bubble with a newline separator; mixing text and voice memos showed the one-kind hint. The
   AirPods/Bluetooth mic preference (`.allowBluetoothHFP` + preferred Bluetooth input) and the
   screen wake-lock (`isIdleTimerDisabled` while recording) need a physical iPhone with AirPods to
-  confirm.
+  confirm. Recordings now use PCM `.wav` instead of `.m4a` so an interrupted or killed session can be
+  repaired from the raw samples: verified in the simulator with normal stop, lock interruption, and
+  an abrupt kill mid-recording (the next launch repaired the WAV header, created an interrupted memo
+  and played it), with existing `.m4a` memos still working.
 - **To-do `--` shorthand** was verified in the simulator: typing `-- item` lines with the
   software keyboard (Return adds a new line, arrow sends), sending as a checklist bubble, tapping
   items to strike/undo, state surviving relaunch, rendering in Glass and themed conversations,
