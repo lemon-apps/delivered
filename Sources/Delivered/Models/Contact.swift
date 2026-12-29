@@ -100,6 +100,7 @@ extension Message {
             return transcript
         }
         if imageFileName != nil { return isGIF ? "GIF" : "Photo" }
+        if videoFileName != nil { return "Video · \(durationText(duration))" }
         if audioFileName != nil {
             return wasInterrupted
                 ? "Interrupted memo · \(durationText(duration))"
@@ -112,5 +113,11 @@ extension Message {
     var imageAspectRatio: CGFloat {
         guard imageWidth > 0, imageHeight > 0 else { return 4 / 3 }
         return CGFloat(imageWidth) / CGFloat(imageHeight)
+    }
+
+    /// Aspect ratio for laying out a video bubble, with a sensible fallback.
+    var videoAspectRatio: CGFloat {
+        guard videoWidth > 0, videoHeight > 0 else { return 3 / 4 }
+        return CGFloat(videoWidth) / CGFloat(videoHeight)
     }
 }

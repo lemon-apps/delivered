@@ -38,6 +38,12 @@ struct BackupMessage: Codable {
     var wasInterrupted: Bool
     /// e.g. "images/<id>.jpg" or "images/<id>.gif", or nil when there is no picture.
     var image: String?
+    /// e.g. "videos/<id>.mov", or nil when there is no video (v8+).
+    var video: String? = nil
+    var videoWidth: Int? = nil
+    var videoHeight: Int? = nil
+    /// When to send a local reminder notification, as ISO-8601 (v8+).
+    var reminderAt: String? = nil
     /// OpenGraph preview for the first link in a typed message (v5+).
     var linkPreview: LinkPreview? = nil
     /// e.g. "previews/<id>.jpg" for the preview image.
@@ -116,6 +122,13 @@ enum MarkdownIndex {
                 if let image = message.image {
                     let isGIF = image.lowercased().hasSuffix(".gif")
                     lines.append("- **\(when)** — \(isGIF ? "GIF" : "Photo") · `\(image)`")
+                } else if let video = message.video {
+                    lines.append("- **\(when)** — Video, \(durationText(message.duration)) · `\(video)`")
+                    if let transcript = message.transcript, !transcript.isEmpty {
+                        for part in transcript.split(separator: "\n", omittingEmptySubsequences: false) {
+                            lines.append("  > \(part)")
+                        }
+                    }
                 } else if let audio = message.audio {
                     var line = "- **\(when)** — Voice memo, \(durationText(message.duration)) · `\(audio)`"
                     if message.wasInterrupted { line += " · *Interrupted*" }
@@ -142,6 +155,10 @@ enum MarkdownIndex {
                         let title = preview.title.map { " \($0) —" } ?? ""
                         lines.append("  Link preview:\(title) \(preview.url)")
                     }
+                }
+                if let reminderAt = message.reminderAt,
+                   let reminderDate = isoDate(from: reminderAt) {
+                    lines.append("  Reminder: \(local.string(from: reminderDate))")
                 }
             }
             lines.append("")

@@ -263,7 +263,8 @@ final class ThreadModel: ObservableObject {
     /// Catches anything without a transcript: restored exports, memos saved
     /// before this feature existed, or earlier failures.
     func transcribeMissing(in messages: [Message], context: ModelContext) {
-        for message in messages where message.audioFileName != nil && message.transcript == nil {
+        for message in messages where (message.audioFileName != nil || message.videoFileName != nil)
+            && message.transcript == nil {
             startTranscription(for: message, in: context)
         }
     }
@@ -275,7 +276,15 @@ final class ThreadModel: ObservableObject {
 
     private func startTranscription(for message: Message, in context: ModelContext) {
         let messageID = message.id
-        guard let fileName = message.audioFileName,
+        let url: URL?
+        if let fileName = message.audioFileName {
+            url = AudioFiles.url(for: fileName)
+        } else if let fileName = message.videoFileName {
+            url = VideoFiles.url(for: fileName)
+        } else {
+            url = nil
+        }
+        guard let url,
               message.transcript == nil,
               !transcribingIDs.contains(messageID),
               !failedTranscriptions.contains(messageID),
@@ -284,7 +293,6 @@ final class ThreadModel: ObservableObject {
             return
         }
 
-        let url = AudioFiles.url(for: fileName)
         transcribingIDs.insert(messageID)
 
         transcriptionTasks[messageID] = Task { [weak self, weak message] in

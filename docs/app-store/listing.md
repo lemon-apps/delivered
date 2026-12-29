@@ -32,13 +32,14 @@ WHAT YOU CAN DO
 
 • Talk: record voice memos with one tap, or type a message in the same thread with the normal iOS keyboard.
 • Check things off: start each line with -- to send a tappable to-do bubble. Tap an item to cross it out; tap again to undo.
-• Share: attach photos from your photo library, take a photo, or choose an image file; tap a photo to zoom and pan.
-• Read: on supported devices, voice memos are transcribed on your iPhone — transcripts open automatically, and you can tap the chevron to hide one.
+• Share: attach photos or videos from your photo library, take a photo or record a video with the system camera, or choose an image file; tap a photo to zoom and pan, or tap a video to play it full screen.
+• Read: on supported devices, voice memos and videos are transcribed on your iPhone — transcripts open automatically, and you can tap the chevron to hide one.
 • Find: search across your memos, transcripts, messages, names, and dates.
 • Gather: select memos and messages to copy their text and transcripts in order — ready to paste into another app — or combine selected text messages into one, or selected voice memos into one with a short pause between them. Delete with a confirmation; long-press any message, transcript, or photo to copy or delete that single item.
 • Keep people close: add a photo, or pick any emoji from the emoji keyboard with a background color, and pin the people you talk to most.
 • Make each conversation yours: give any thread its own theme — Glass (the default iOS glass look), Ditto-style presets like Pink, Kawaii, MS Paint, Ocean, Galaxy, Forest, Sky, Motherboard, Clear Sky Vibes, Quiet Horizon, Silent Torii, and The Quest, or a custom theme you build with your own font, background, text and bubble colors, and a bundled or photo wallpaper.
 • Preview links: when Link Previews is on, links you send show a card with a title, description, and image fetched directly from the website. Turn it off in Settings to send plain links with no network requests.
+• Remember: long-press any message, video, voice memo, or photo and choose Remind to set a local notification for later — tonight, tomorrow, next week, or a year from now. Tap the notification to jump back to that message.
 • Back up: export everything as a readable file to Files, AirDrop, or your own backup, including your conversation themes, custom wallpapers, checklists, and link previews. Restore it on a new phone.
 
 QUIET BY DESIGN

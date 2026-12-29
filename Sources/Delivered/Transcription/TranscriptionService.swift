@@ -59,7 +59,11 @@ enum TranscriptionService {
         }
 
         let analyzer = SpeechAnalyzer(modules: [transcriber])
-        let audioFile = try AVAudioFile(forReading: fileURL)
+        let audioURL = try await audioOnlyURL(for: fileURL)
+        defer {
+            if audioURL != fileURL { try? FileManager.default.removeItem(at: audioURL) }
+        }
+        let audioFile = try AVAudioFile(forReading: audioURL)
 
         // Start listening for results before feeding the file in.
         async let text = collectText(transcriber.results)
@@ -83,6 +87,31 @@ enum TranscriptionService {
         }
         transcriptionLog.notice("Transcription finished: \(transcript, privacy: .public)")
         return transcript
+    }
+
+    /// SpeechAnalyzer reads audio files directly; for a video, first export its
+    /// soundtrack to a temporary .m4a so the same transcription path works.
+    private static func audioOnlyURL(for fileURL: URL) async throws -> URL {
+        let ext = fileURL.pathExtension.lowercased()
+        guard ["mov", "mp4", "m4v"].contains(ext) else { return fileURL }
+        let asset = AVURLAsset(url: fileURL)
+        let audioTracks = try await asset.loadTracks(withMediaType: .audio)
+        guard !audioTracks.isEmpty else { throw TranscriptionError.emptyResult }
+        let output = FileManager.default.temporaryDirectory
+            .appendingPathComponent("delivered-transcription-\(UUID().uuidString).m4a")
+        guard let exporter = AVAssetExportSession(
+            asset: asset,
+            presetName: AVAssetExportPresetAppleM4A
+        ) else {
+            throw TranscriptionError.unavailable
+        }
+        do {
+            try await exporter.export(to: output, as: .m4a)
+        } catch {
+            try? FileManager.default.removeItem(at: output)
+            throw error
+        }
+        return output
     }
 
     private static func collectText(_ results: SpeechTranscriber.Results) async throws -> String {

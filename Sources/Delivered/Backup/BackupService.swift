@@ -68,6 +68,7 @@ struct ImportSummary {
 ///     audio/        every voice memo (.wav or .m4a)
 ///     photos/       contact photos, if any
 ///     images/       attached photos and GIFs
+///     videos/       recorded videos (.mov / .mp4)
 ///     previews/     link preview images
 ///     themes/       custom theme wallpaper photos
 ///
@@ -81,9 +82,10 @@ enum BackupService {
     /// v3–v5 added per-thread backgrounds, live themes, app-wide themes and
     /// link previews. v6 stores each conversation's Ditto theme id (`themeID`)
     /// and todo checklist state (`todoCompleted`). v7 adds custom themes and
-    /// their wallpapers (`customThemes`, `themes/`); older v1–v6 files still
+    /// their wallpapers (`customThemes`, `themes/`). v8 adds videos (`video`,
+    /// `videos/`) and message reminders (`reminderAt`); older v1–v7 files still
     /// restore, ignoring the retired background/app-theme fields.
-    static let formatVersion = 7
+    static let formatVersion = 8
     static let oldestReadableVersion = 1
 
     // MARK: - Export
@@ -96,6 +98,7 @@ enum BackupService {
         var photoEntries: [ZipArchive.Entry] = []
         var audioEntries: [ZipArchive.Entry] = []
         var imageEntries: [ZipArchive.Entry] = []
+        var videoEntries: [ZipArchive.Entry] = []
         var previewEntries: [ZipArchive.Entry] = []
         var themeEntries: [ZipArchive.Entry] = []
 
@@ -128,6 +131,15 @@ enum BackupService {
                         imageEntries.append(.init(name: path, data: data))
                     }
                 }
+                var videoPath: String?
+                if let fileName = message.videoFileName {
+                    let url = VideoFiles.url(for: fileName)
+                    if let data = try? Data(contentsOf: url) {
+                        let path = "videos/\(fileName)"
+                        videoPath = path
+                        videoEntries.append(.init(name: path, data: data))
+                    }
+                }
                 var exportedPreview = message.linkPreview
                 var previewImagePath: String?
                 if let preview = exportedPreview, let fileName = preview.imageFileName {
@@ -151,6 +163,10 @@ enum BackupService {
                     duration: message.duration,
                     wasInterrupted: message.wasInterrupted,
                     image: imagePath,
+                    video: videoPath,
+                    videoWidth: message.videoFileName == nil ? nil : message.videoWidth,
+                    videoHeight: message.videoFileName == nil ? nil : message.videoHeight,
+                    reminderAt: message.reminderAt.map { isoString(from: $0) },
                     linkPreview: exportedPreview,
                     linkPreviewImage: previewImagePath,
                     todoCompleted: checkedTodos
@@ -202,6 +218,7 @@ enum BackupService {
         entries.append(contentsOf: photoEntries)
         entries.append(contentsOf: audioEntries)
         entries.append(contentsOf: imageEntries)
+        entries.append(contentsOf: videoEntries)
         entries.append(contentsOf: previewEntries)
         entries.append(contentsOf: themeEntries)
 
@@ -250,6 +267,7 @@ enum BackupService {
         var summary = ImportSummary()
         try AudioFiles.prepareDirectory()
         try ImageFiles.prepareDirectory()
+        try VideoFiles.prepareDirectory()
         try LinkPreviewFiles.prepareDirectory()
         try ThemeWallpaperFiles.prepareDirectory()
 
@@ -351,8 +369,31 @@ enum BackupService {
                     }
                 }
 
+                var videoFileName: String?
+                if let videoPath = exportedMessage.video {
+                    guard let video = entries[videoPath] else {
+                        summary.skippedInvalid += 1
+                        continue
+                    }
+                    let candidate = URL(fileURLWithPath: videoPath).lastPathComponent
+                    let ext = (candidate as NSString).pathExtension.lowercased()
+                    let supported = ["mov", "mp4", "m4v"].contains(ext)
+                    let fileName = (isSafeFileName(candidate) && supported)
+                        ? candidate
+                        : VideoFiles.newFileName(extension: supported ? ext : "mov")
+                    let destination = VideoFiles.url(for: fileName)
+                    do {
+                        try video.write(to: destination, options: .atomic)
+                    } catch {
+                        summary.skippedInvalid += 1
+                        continue
+                    }
+                    VideoFiles.protect(destination)
+                    videoFileName = fileName
+                }
+
                 let hasText = !(exportedMessage.text ?? "").isEmpty
-                guard audioFileName != nil || imageFileName != nil || hasText else {
+                guard audioFileName != nil || imageFileName != nil || videoFileName != nil || hasText else {
                     summary.skippedInvalid += 1
                     continue
                 }
@@ -389,6 +430,10 @@ enum BackupService {
                     imageFileName: imageFileName,
                     imageWidth: imageWidth,
                     imageHeight: imageHeight,
+                    videoFileName: videoFileName,
+                    videoWidth: exportedMessage.videoWidth ?? 0,
+                    videoHeight: exportedMessage.videoHeight ?? 0,
+                    reminderAt: exportedMessage.reminderAt.flatMap(isoDate(from:)),
                     createdAt: isoDate(from: exportedMessage.createdAt) ?? Date(),
                     contact: contact
                 )
@@ -410,6 +455,9 @@ enum BackupService {
                 context.rollback()
                 throw BackupError.saveFailed(error.localizedDescription)
             }
+        }
+        Task { @MainActor in
+            await ReminderScheduler.rescheduleUpcoming(in: context)
         }
         return summary
     }

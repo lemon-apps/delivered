@@ -7,6 +7,7 @@ struct ContactsListView: View {
     @Environment(\.modelContext) private var context
     @Environment(\.colorScheme) private var systemColorScheme
     @Query private var contacts: [Contact]
+    @StateObject private var reminderRouter = ReminderRouter.shared
 
     @State private var path: [ThreadRoute] = []
     @State private var editorRoute: EditorRoute?
@@ -49,6 +50,11 @@ struct ContactsListView: View {
             }
             .task {
                 RecordingRecovery.recoverIfNeeded(in: context)
+                await ReminderScheduler.rescheduleUpcoming(in: context)
+                consumePendingReminderIfNeeded()
+            }
+            .onChange(of: reminderRouter.route) { _, route in
+                if route != nil { consumePendingReminderIfNeeded() }
             }
             .navigationTitle("Delivered")
             .searchable(
@@ -271,6 +277,21 @@ struct ContactsListView: View {
     private func togglePin(_ contact: Contact) {
         contact.isPinned.toggle()
         try? context.save()
+    }
+
+    /// A reminder notification was tapped: open that thread and focus its message.
+    private func consumePendingReminderIfNeeded() {
+        guard let route = reminderRouter.route else { return }
+        guard let contact = contacts.first(where: { $0.id == route.contactID }),
+              (contact.messages ?? []).contains(where: { $0.id == route.messageID }) else {
+            reminderRouter.route = nil
+            return
+        }
+        reminderRouter.route = nil
+        showingSettings = false
+        editorRoute = nil
+        searchQuery = ""
+        path = [ThreadRoute(contactID: route.contactID, messageID: route.messageID)]
     }
 }
 

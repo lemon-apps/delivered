@@ -5,7 +5,8 @@ Copy this into App Store Connect → App Review Information → Notes.
 ---
 
 Delivered needs no account or sign-in. All data stays on the device; there are no Delivered
-servers, analytics, ads, or purchases. The only network feature is optional Link Previews
+servers, analytics, ads, or purchases. Reminders are local notifications scheduled on the device
+with Apple's UserNotifications framework; no push server is used. The only network feature is optional Link Previews
 (Settings → Links, on by default): when you send an HTTPS link, the app requests that page and
 its OpenGraph image directly from the linked website using an ephemeral, cookie-free URLSession
 request (HTTPS only, private/local hosts refused), and stores the title, description and image
@@ -37,7 +38,11 @@ How to test:
 2. Open the thread and tap the microphone button to record a voice memo. The first time, iOS asks
    for microphone permission. Tap the stop button to finish; the memo appears as a bubble. While
    recording, the screen is kept awake so auto-lock doesn't interrupt the memo; if AirPods or a
-   Bluetooth headset are connected, their mic is used.
+   Bluetooth headset are connected, their mic is used. Tap the camera button next to the
+   microphone (or + → Camera) to open the standard system camera with Photo and Video modes; a
+   recorded video comes back to the composer tray and sends as a tappable video bubble that plays
+   full screen and is transcribed on-device with the same transcript panel as voice memos.
+   Existing videos can also be picked from Photos.
 3. Tap play on a bubble to listen to a voice memo; tap again to pause, or tap/drag the waveform
    to scrub. Transcripts are expanded by default; tap the chevron on a memo to collapse or expand
    its transcript. (On-device transcription uses Apple's Speech framework and is available on
@@ -50,12 +55,13 @@ How to test:
    shows a tappable preview card under the bubble; URLs in the text are tappable too. No
    permission prompt is needed for this. Toggle Link Previews off to send links as plain text
    with no network requests.
-5. Tap + beside the message field to attach a photo:
+5. Tap + beside the message field to attach a photo or video:
    - Photos opens the system photo picker (no photo-library permission, only the items selected
-     are shared). Tap photos, then Open/Add; thumbnails appear above the composer and the blue
+     are shared). Tap photos or videos, then Open/Add; thumbnails appear above the composer and the blue
      arrow sends them.
-   - Take Photo uses the system camera (on devices with a camera; iOS asks for camera permission
-     the first time). Camera photos keep their portrait/landscape orientation.
+   - Camera uses the system camera with Photo and Video modes (on devices with a camera; iOS asks
+     for camera and, for video, microphone permission the first time). Camera photos keep their
+     portrait/landscape orientation.
    - Choose File opens the system file picker for image files.
    Tap the small × on a thumbnail to remove it before sending. Up to 5 photos at a time.
    Tapping a sent photo opens a full-screen viewer with pinch-to-zoom, double-tap zoom, drag
@@ -90,6 +96,13 @@ How to test:
     accepts `--`, `—` and `–` at the start of each line, so the shorthand works with the real
     keyboard. It appears as one checklist bubble. Tap an item to strike it through; tap again
     to undo. The checked state persists across relaunch and travels in Export Everything.
+
+12. Long-press a message, video, voice memo, or photo and choose Remind. Pick a quick time
+    (Tonight, Tomorrow, Next week, In 1 year) or any custom date and time, then Set Reminder.
+    The first time, iOS asks for notification permission. A small reminder badge appears under
+    the message; tap it to edit or remove the reminder. When the local notification fires, tap it
+    to open that thread, scroll to that message, and highlight it. Notifications are scheduled
+    locally on the device; nothing is sent to a server.
 
 There is no server-side content, no user-generated content shared with others, and no way to
 contact or message other users. Photos, microphone audio and camera captures are processed

@@ -21,6 +21,8 @@ struct ThreadView: View {
     @State private var showingContactEditor = false
     @State private var pendingDelete: Message?
     @State private var viewingPhoto: PhotoViewerItem?
+    @State private var viewingVideo: VideoViewerItem?
+    @State private var reminderMessage: Message?
     @State private var draft = ""
     @FocusState private var composerFocused: Bool
 
@@ -129,7 +131,7 @@ struct ThreadView: View {
                 selection: $photoItems,
                 maxSelectionCount: 5,
                 selectionBehavior: .ordered,
-                matching: .images,
+                matching: .any(of: [.images, .videos]),
                 preferredItemEncoding: .current,
                 photoLibrary: .shared()
             )
@@ -144,13 +146,24 @@ struct ThreadView: View {
                 handleFileImport(result)
             }
             .sheet(isPresented: $showCamera) {
-                CameraPicker { data in
-                    addSingleImage(data)
+                CameraPicker { capture in
+                    handleCameraCapture(capture)
                 }
                 .ignoresSafeArea()
             }
             .fullScreenCover(item: $viewingPhoto) { item in
                 PhotoViewer(fileName: item.fileName, isGIF: item.isGIF)
+            }
+            .fullScreenCover(item: $viewingVideo) { item in
+                VideoPlayerView(fileName: item.fileName)
+            }
+            .sheet(item: $reminderMessage) { message in
+                ReminderSheet(
+                    message: message,
+                    contactName: contact.name,
+                    onSet: { date in setReminder(for: message, at: date) },
+                    onRemove: { removeReminder(for: message) }
+                )
             }
             .onChange(of: scenePhase) { _, phase in
                 if phase != .active {
@@ -255,14 +268,21 @@ struct ThreadView: View {
                                         .transition(.scale.combined(with: .opacity))
                                 }
                                 Spacer(minLength: 0)
-                                bubble(for: message)
-                                    .allowsHitTesting(!isSelecting)
-                                    .overlay {
-                                        if !isSelecting, message.id == focusMessageID {
-                                            RoundedRectangle(cornerRadius: 22, style: .continuous)
-                                                .stroke(theme.accentColor.opacity(0.6), lineWidth: 2)
+                                VStack(alignment: .trailing, spacing: 4) {
+                                    bubble(for: message)
+                                        .overlay {
+                                            if !isSelecting, message.id == focusMessageID {
+                                                RoundedRectangle(cornerRadius: 22, style: .continuous)
+                                                    .stroke(theme.accentColor.opacity(0.6), lineWidth: 2)
+                                            }
                                         }
+                                    if !isSelecting,
+                                       let reminderAt = message.reminderAt,
+                                       reminderAt > Date() {
+                                        reminderBadge(for: message, date: reminderAt)
                                     }
+                                }
+                                .allowsHitTesting(!isSelecting)
                             }
                             .frame(maxWidth: .infinity, alignment: .leading)
                             .contentShape(Rectangle())
@@ -351,6 +371,9 @@ struct ThreadView: View {
                 onCopy: {
                     copyPhoto(message)
                 },
+                onRemind: {
+                    reminderMessage = message
+                },
                 onSelect: {
                     enterSelection(selecting: message.id)
                 },
@@ -365,6 +388,9 @@ struct ThreadView: View {
                 linkPreview: message.linkPreview,
                 onCopy: {
                     copyTextContent(of: message, confirmation: "Copied message")
+                },
+                onRemind: {
+                    reminderMessage = message
                 },
                 onSelect: {
                     enterSelection(selecting: message.id)
@@ -381,8 +407,37 @@ struct ThreadView: View {
                 onCopy: {
                     copyTextContent(of: message, confirmation: "Copied message")
                 },
+                onRemind: {
+                    reminderMessage = message
+                },
                 onSelect: {
                     enterSelection(selecting: message.id)
+                },
+                onDelete: {
+                    pendingDelete = message
+                }
+            )
+        } else if let fileName = message.videoFileName {
+            VideoBubble(
+                message: message,
+                fileName: fileName,
+                isTranscribing: model.isTranscribing(message),
+                noAudioDetected: model.didDetectNoAudio(message),
+                onOpen: {
+                    model.stopPlayback()
+                    viewingVideo = VideoViewerItem(id: message.id, fileName: fileName)
+                },
+                onCopy: {
+                    copyTextContent(
+                        of: message,
+                        confirmation: hasTranscript(message) ? "Copied transcript" : "Copied video"
+                    )
+                },
+                onSelect: {
+                    enterSelection(selecting: message.id)
+                },
+                onRemind: {
+                    reminderMessage = message
                 },
                 onDelete: {
                     pendingDelete = message
@@ -419,6 +474,9 @@ struct ThreadView: View {
                         confirmation: hasTranscript(message) ? "Copied transcript" : "Copied memo"
                     )
                 },
+                onRemind: {
+                    reminderMessage = message
+                },
                 onSelect: {
                     enterSelection(selecting: message.id)
                 },
@@ -428,6 +486,60 @@ struct ThreadView: View {
                 floatsOverBackground: !theme.isGlass
             )
         }
+    }
+
+    private func reminderBadge(for message: Message, date: Date) -> some View {
+        Button {
+            reminderMessage = message
+        } label: {
+            HStack(spacing: 4) {
+                Image(systemName: "bell.fill")
+                    .font(.system(size: 9, weight: .semibold))
+                Text("Reminder · \(date.formatted(date: .abbreviated, time: .shortened))")
+                    .themeFont(.caption2, weight: .semibold)
+                    .lineLimit(1)
+            }
+            .foregroundStyle(theme.textColor)
+            .padding(.horizontal, 9)
+            .padding(.vertical, 5)
+            .glassEffect(.regular, in: .capsule)
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("Reminder set for \(date.formatted(date: .abbreviated, time: .shortened))")
+        .accessibilityHint("Opens reminder options")
+    }
+
+    private func setReminder(for message: Message, at date: Date) {
+        Task { @MainActor in
+            do {
+                try await ReminderScheduler.setReminder(
+                    at: date,
+                    for: message,
+                    contactName: contact.name,
+                    in: context
+                )
+                announceReminder("Reminder set for \(date.formatted(date: .abbreviated, time: .shortened))")
+            } catch {
+                model.alertMessage = error.localizedDescription
+            }
+        }
+    }
+
+    private func removeReminder(for message: Message) {
+        Task { @MainActor in
+            do {
+                try await ReminderScheduler.removeReminder(for: message, in: context)
+                showToast("Reminder removed")
+            } catch {
+                model.alertMessage = error.localizedDescription
+            }
+        }
+    }
+
+    private func announceReminder(_ confirmation: String) {
+        copyFeedbackTrigger += 1
+        UIAccessibility.post(notification: .announcement, argument: confirmation)
+        showToast(confirmation)
     }
 
     private func hasTranscript(_ message: Message) -> Bool {
@@ -534,6 +646,9 @@ struct ThreadView: View {
         if message.audioFileName != nil {
             return "The recording and its transcript will be removed. This can’t be undone."
         }
+        if message.videoFileName != nil {
+            return "This video and its transcript will be removed. This can’t be undone."
+        }
         return "This message will be removed. This can’t be undone."
     }
 
@@ -603,8 +718,8 @@ struct ThreadView: View {
                 .frame(width: 56, height: 56)
                 .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
                 .overlay(alignment: .bottomLeading) {
-                    if attachment.isGIF {
-                        Text("GIF")
+                    if let badge = attachment.badgeText {
+                        Text(badge)
                             .font(.system(size: 9, weight: .bold))
                             .foregroundStyle(.white)
                             .padding(.horizontal, 5)
@@ -613,9 +728,20 @@ struct ThreadView: View {
                             .padding(4)
                     }
                 }
+                .overlay {
+                    if attachment.isVideo {
+                        Image(systemName: "play.circle.fill")
+                            .font(.system(size: 18, weight: .semibold))
+                            .foregroundStyle(.white)
+                            .shadow(color: .black.opacity(0.35), radius: 2, y: 1)
+                    }
+                }
 
             Button {
                 withAnimation(.snappy(duration: 0.25)) {
+                    if attachment.isVideo, let fileName = attachment.videoFileName {
+                        VideoFiles.removePending(fileName)
+                    }
                     pendingAttachments.removeAll { $0.id == attachment.id }
                 }
             } label: {
@@ -639,11 +765,11 @@ struct ThreadView: View {
                 Label("Photos", systemImage: "photo.on.rectangle")
             }
 
-            if UIImagePickerController.isSourceTypeAvailable(.camera) {
+            if cameraIsAvailable {
                 Button {
                     showCamera = true
                 } label: {
-                    Label("Take Photo", systemImage: "camera")
+                    Label("Camera", systemImage: "camera")
                 }
             }
 
@@ -661,7 +787,12 @@ struct ThreadView: View {
         }
         .buttonStyle(.plain)
         .glassEffect(.regular.interactive(), in: .circle)
-        .accessibilityLabel("Add photo")
+        .accessibilityLabel("Add attachment")
+        .accessibilityHint("Add a photo, take a photo or video, or choose a file")
+    }
+
+    private var cameraIsAvailable: Bool {
+        UIImagePickerController.isSourceTypeAvailable(.camera)
     }
 
     private var messageField: some View {
@@ -685,7 +816,6 @@ struct ThreadView: View {
                 .accessibilityLabel("Message")
 
             fieldAccessory
-                .frame(width: 42, height: 42)
         }
         .frame(maxWidth: .infinity, minHeight: 42, alignment: .leading)
         .glassEffect(.regular, in: .capsule)
@@ -717,16 +847,33 @@ struct ThreadView: View {
             .accessibilityLabel("Send message")
             .transition(.scale.combined(with: .opacity))
         } else {
-            Button {
-                RecordingHaptics.shared.impact(intensity: 0.7)
-                Task { await model.toggleRecording(for: contact, in: context) }
-            } label: {
-                VoiceMemoGlyph(color: theme.isGlass ? Color(.secondaryLabel) : theme.textColor.opacity(0.9))
-                    .frame(width: 42, height: 42)
-                    .contentShape(Circle())
+            HStack(spacing: 0) {
+                if cameraIsAvailable {
+                    Button {
+                        showCamera = true
+                    } label: {
+                        Image(systemName: "camera.fill")
+                            .font(.system(size: 16, weight: .semibold))
+                            .foregroundStyle(theme.isGlass ? Color(.secondaryLabel) : theme.textColor.opacity(0.9))
+                            .frame(width: 40, height: 42)
+                            .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel("Camera")
+                    .accessibilityHint("Take a photo or record a video")
+                }
+
+                Button {
+                    RecordingHaptics.shared.impact(intensity: 0.7)
+                    Task { await model.toggleRecording(for: contact, in: context) }
+                } label: {
+                    VoiceMemoGlyph(color: theme.isGlass ? Color(.secondaryLabel) : theme.textColor.opacity(0.9))
+                        .frame(width: 42, height: 42)
+                        .contentShape(Circle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("Record voice memo")
             }
-            .buttonStyle(.plain)
-            .accessibilityLabel("Record voice memo")
             .transition(.scale.combined(with: .opacity))
         }
     }
@@ -916,6 +1063,9 @@ struct ThreadView: View {
         if message.imageFileName != nil {
             return message.isGIF ? "[GIF]" : "[Photo]"
         }
+        if message.videoFileName != nil {
+            return "[Video · \(durationText(message.duration)) — no transcript]"
+        }
         if message.audioFileName != nil {
             let label = message.wasInterrupted ? "Interrupted voice memo" : "Voice memo"
             return "[\(label) · \(durationText(message.duration)) — no transcript]"
@@ -1048,6 +1198,7 @@ struct ThreadView: View {
         guard selected.count >= 2 else { return nil }
         let allText = selected.allSatisfy { message in
             guard message.audioFileName == nil, message.imageFileName == nil,
+                  message.videoFileName == nil,
                   let text = message.text?.trimmingCharacters(in: .whitespacesAndNewlines) else {
                 return false
             }
@@ -1055,7 +1206,7 @@ struct ThreadView: View {
         }
         if allText { return .text }
         let allVoice = selected.allSatisfy { message in
-            message.audioFileName != nil && message.imageFileName == nil
+            message.audioFileName != nil && message.imageFileName == nil && message.videoFileName == nil
         }
         return allVoice ? .voice : nil
     }
@@ -1064,8 +1215,8 @@ struct ThreadView: View {
         guard !isCombining else { return }
         let selected = selectedMessages
         guard selected.count >= 2 else { return }
-        if selected.contains(where: { $0.imageFileName != nil }) {
-            model.alertMessage = "Photos can’t be combined. Select text messages or voice memos."
+        if selected.contains(where: { $0.imageFileName != nil || $0.videoFileName != nil }) {
+            model.alertMessage = "Photos and videos can’t be combined. Select text messages or voice memos."
             return
         }
         switch selectionCombineKind {
@@ -1162,20 +1313,51 @@ struct ThreadView: View {
             var newOnes: [PendingAttachment] = []
             var failed = false
             for item in items {
-                guard let data = try? await item.loadTransferable(type: Data.self) else {
-                    failed = true
-                    continue
+                let isVideo = item.supportedContentTypes.contains { type in
+                    type.conforms(to: .movie) || type.conforms(to: .video)
                 }
-                if let processed = await processImageData(data) {
-                    newOnes.append(PendingAttachment(processed: processed))
+                if isVideo {
+                    guard let movie = try? await item.loadTransferable(type: PickedMovie.self) else {
+                        failed = true
+                        continue
+                    }
+                    defer { try? FileManager.default.removeItem(at: movie.url) }
+                    var stagedFileName: String?
+                    do {
+                        let fileName = try VideoFiles.stagePending(from: movie.url)
+                        stagedFileName = fileName
+                        let processed = try await VideoFiles.inspectPending(fileName: fileName)
+                        newOnes.append(PendingAttachment(video: processed))
+                        stagedFileName = nil
+                    } catch {
+                        if let stagedFileName { VideoFiles.removePending(stagedFileName) }
+                        failed = true
+                    }
                 } else {
-                    failed = true
+                    guard let data = try? await item.loadTransferable(type: Data.self) else {
+                        failed = true
+                        continue
+                    }
+                    if let processed = await processImageData(data) {
+                        newOnes.append(PendingAttachment(processed: processed))
+                    } else {
+                        failed = true
+                    }
                 }
             }
             appendPending(newOnes)
             if failed {
-                model.alertMessage = "One of those photos couldn’t be added. Try another one."
+                model.alertMessage = "One of those items couldn’t be added. Try another one."
             }
+        }
+    }
+
+    private func handleCameraCapture(_ capture: CameraCapture) {
+        switch capture {
+        case .photo(let data):
+            addSingleImage(data)
+        case .video(let url):
+            addVideo(from: url)
         }
     }
 
@@ -1187,6 +1369,27 @@ struct ThreadView: View {
                 appendPending([PendingAttachment(processed: processed)])
             } else {
                 model.alertMessage = "That photo couldn’t be added. Try again."
+            }
+        }
+    }
+
+    private func addVideo(from url: URL) {
+        let fileName: String
+        do {
+            fileName = try VideoFiles.stagePending(from: url)
+        } catch {
+            model.alertMessage = "That video couldn’t be added. Try again."
+            return
+        }
+        processingCount += 1
+        Task { @MainActor in
+            defer { processingCount = max(0, processingCount - 1) }
+            do {
+                let processed = try await VideoFiles.inspectPending(fileName: fileName)
+                appendPending([PendingAttachment(video: processed)])
+            } catch {
+                VideoFiles.removePending(fileName)
+                model.alertMessage = "That video couldn’t be added. Try again."
             }
         }
     }
@@ -1236,14 +1439,14 @@ struct ThreadView: View {
         guard !items.isEmpty else { return }
         let room = max(0, 5 - pendingAttachments.count)
         guard room > 0 else {
-            model.alertMessage = "You can attach up to 5 photos at a time."
+            model.alertMessage = "You can attach up to 5 items at a time."
             return
         }
         withAnimation(.snappy(duration: 0.28)) {
             pendingAttachments.append(contentsOf: items.prefix(room))
         }
         if items.count > room {
-            model.alertMessage = "You can attach up to 5 photos at a time."
+            model.alertMessage = "You can attach up to 5 items at a time."
         }
     }
 
@@ -1254,28 +1457,51 @@ struct ThreadView: View {
 
         let baseDate = Date()
         var created: [Message] = []
-        var writtenFiles: [String] = []
+        var writtenImageFiles: [String] = []
+        var committedVideoFiles: [String] = []
+        var createdVideoMessages: [Message] = []
         var sentTextMessage: Message?
 
         do {
-            if !attachments.isEmpty {
+            if attachments.contains(where: \.isImage) {
                 try ImageFiles.prepareDirectory()
             }
+            if attachments.contains(where: \.isVideo) {
+                try VideoFiles.prepareDirectory()
+            }
             for (index, attachment) in attachments.enumerated() {
-                let fileName = ImageFiles.newFileName(extension: attachment.fileExtension)
-                let url = ImageFiles.url(for: fileName)
-                try attachment.data.write(to: url, options: .atomic)
-                ImageFiles.protect(url)
-                writtenFiles.append(fileName)
-                let message = Message(
-                    imageFileName: fileName,
-                    imageWidth: attachment.width,
-                    imageHeight: attachment.height,
-                    createdAt: baseDate.addingTimeInterval(Double(index) * 0.001),
-                    contact: contact
-                )
-                context.insert(message)
-                created.append(message)
+                let createdAt = baseDate.addingTimeInterval(Double(index) * 0.001)
+                switch attachment.kind {
+                case .image(let image):
+                    let fileName = ImageFiles.newFileName(extension: image.fileExtension)
+                    let url = ImageFiles.url(for: fileName)
+                    try image.data.write(to: url, options: .atomic)
+                    ImageFiles.protect(url)
+                    writtenImageFiles.append(fileName)
+                    let message = Message(
+                        imageFileName: fileName,
+                        imageWidth: image.width,
+                        imageHeight: image.height,
+                        createdAt: createdAt,
+                        contact: contact
+                    )
+                    context.insert(message)
+                    created.append(message)
+                case .video(let video):
+                    try VideoFiles.commitPending(video.fileName)
+                    committedVideoFiles.append(video.fileName)
+                    let message = Message(
+                        duration: video.duration,
+                        videoFileName: video.fileName,
+                        videoWidth: video.width,
+                        videoHeight: video.height,
+                        createdAt: createdAt,
+                        contact: contact
+                    )
+                    context.insert(message)
+                    created.append(message)
+                    createdVideoMessages.append(message)
+                }
             }
             if !text.isEmpty {
                 let message = Message(
@@ -1288,9 +1514,17 @@ struct ThreadView: View {
                 sentTextMessage = message
             }
             try context.save()
+            for attachment in attachments {
+                if case .video(let video) = attachment.kind {
+                    VideoFiles.removePending(video.fileName)
+                }
+            }
             withAnimation(.snappy(duration: 0.28)) {
                 pendingAttachments.removeAll()
                 draft = ""
+            }
+            for message in createdVideoMessages {
+                model.transcribeNewMessage(message, in: context)
             }
             if linkPreviewsEnabled,
                let sentTextMessage,
@@ -1304,8 +1538,11 @@ struct ThreadView: View {
             for message in created {
                 context.delete(message)
             }
-            for fileName in writtenFiles {
+            for fileName in writtenImageFiles {
                 ImageFiles.remove(fileName)
+            }
+            for fileName in committedVideoFiles {
+                VideoFiles.remove(fileName)
             }
             model.alertMessage = "That message could not be saved: \(error.localizedDescription)"
         }
@@ -1314,20 +1551,57 @@ struct ThreadView: View {
 
 private struct PendingAttachment: Identifiable {
     let id = UUID()
-    let data: Data
-    let thumbnail: Data?
-    let fileExtension: String
-    let width: Int
-    let height: Int
-    let isGIF: Bool
+    let kind: Kind
+
+    enum Kind {
+        case image(ImageFiles.Processed)
+        case video(VideoFiles.Processed)
+    }
 
     init(processed: ImageFiles.Processed) {
-        data = processed.data
-        thumbnail = processed.thumbnail
-        fileExtension = processed.fileExtension
-        width = processed.width
-        height = processed.height
-        isGIF = processed.isGIF
+        kind = .image(processed)
+    }
+
+    init(video: VideoFiles.Processed) {
+        kind = .video(video)
+    }
+
+    var isImage: Bool {
+        if case .image = kind { return true }
+        return false
+    }
+
+    var isVideo: Bool {
+        if case .video = kind { return true }
+        return false
+    }
+
+    var videoFileName: String? {
+        if case .video(let video) = kind { return video.fileName }
+        return nil
+    }
+
+    var thumbnail: Data? {
+        switch kind {
+        case .image(let processed):
+            return processed.thumbnail
+        case .video(let video):
+            return video.thumbnail
+        }
+    }
+
+    var isGIF: Bool {
+        if case .image(let processed) = kind { return processed.isGIF }
+        return false
+    }
+
+    var badgeText: String? {
+        switch kind {
+        case .image(let processed):
+            return processed.isGIF ? "GIF" : nil
+        case .video(let video):
+            return durationText(video.duration)
+        }
     }
 }
 
@@ -1338,6 +1612,7 @@ struct PhotoBubble: View {
     let fileName: String
     let onTap: () -> Void
     let onCopy: () -> Void
+    let onRemind: () -> Void
     let onSelect: () -> Void
     let onDelete: () -> Void
 
@@ -1387,6 +1662,11 @@ struct PhotoBubble: View {
             }
             .tint(.primary)
 
+            Button(action: onRemind) {
+                Label(message.hasUpcomingReminder ? "Edit Reminder" : "Remind", systemImage: "bell")
+            }
+            .tint(.primary)
+
             Button(action: onSelect) {
                 Label("Select", systemImage: "checkmark.circle")
             }
@@ -1425,6 +1705,7 @@ struct VoiceBubble: View {
     let onPlay: () -> Void
     let onSeek: (Double) -> Void
     let onCopy: () -> Void
+    let onRemind: () -> Void
     let onSelect: () -> Void
     let onDelete: () -> Void
     var floatsOverBackground: Bool = false
@@ -1442,6 +1723,7 @@ struct VoiceBubble: View {
         onPlay: @escaping () -> Void,
         onSeek: @escaping (Double) -> Void,
         onCopy: @escaping () -> Void,
+        onRemind: @escaping () -> Void,
         onSelect: @escaping () -> Void,
         onDelete: @escaping () -> Void,
         floatsOverBackground: Bool = false
@@ -1455,6 +1737,7 @@ struct VoiceBubble: View {
         self.onPlay = onPlay
         self.onSeek = onSeek
         self.onCopy = onCopy
+        self.onRemind = onRemind
         self.onSelect = onSelect
         self.onDelete = onDelete
         self.floatsOverBackground = floatsOverBackground
@@ -1537,6 +1820,11 @@ struct VoiceBubble: View {
                 }
                 .tint(.primary)
 
+                Button(action: onRemind) {
+                    Label(message.hasUpcomingReminder ? "Edit Reminder" : "Remind", systemImage: "bell")
+                }
+                .tint(.primary)
+
                 Button(action: onSelect) {
                     Label("Select", systemImage: "checkmark.circle")
                 }
@@ -1608,6 +1896,10 @@ struct VoiceBubble: View {
                 }
                 .tint(.primary)
             }
+            Button(action: onRemind) {
+                Label(message.hasUpcomingReminder ? "Edit Reminder" : "Remind", systemImage: "bell")
+            }
+            .tint(.primary)
             Button(action: onSelect) {
                 Label("Select", systemImage: "checkmark.circle")
             }
@@ -1627,6 +1919,7 @@ struct TextBubble: View {
     let text: String
     var linkPreview: LinkPreview? = nil
     let onCopy: () -> Void
+    let onRemind: () -> Void
     let onSelect: () -> Void
     let onDelete: () -> Void
 
@@ -1655,6 +1948,10 @@ struct TextBubble: View {
         .contextMenu {
             Button(action: onCopy) {
                 Label("Copy Message", systemImage: "doc.on.doc")
+            }
+            .tint(.primary)
+            Button(action: onRemind) {
+                Label(message.hasUpcomingReminder ? "Edit Reminder" : "Remind", systemImage: "bell")
             }
             .tint(.primary)
             Button(action: onSelect) {

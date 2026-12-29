@@ -47,14 +47,14 @@ struct SettingsView: View {
                 } header: {
                     Text("Backup")
                 } footer: {
-                    Text("Export saves a zip with your voice memos, transcripts, messages, photos, people, conversation themes, link previews and checklists, plus a readable index. Restoring adds anything missing and never deletes what’s on this phone.")
+                    Text("Export saves a zip with your voice memos, videos, transcripts, messages, photos, people, conversation themes, reminders, link previews and checklists, plus a readable index. Restoring adds anything missing and never deletes what’s on this phone.")
                 }
 
                 Section("About") {
                     VStack(alignment: .leading, spacing: 6) {
                         Text("Delivered")
                             .themeFont(.headline)
-                        Text("A private place to say things to someone who isn’t replying. No accounts, no servers, no analytics. Your words and photos stay on this iPhone.")
+                        Text("A private place to say things to someone who isn’t replying. No accounts, no servers, no analytics, no AI. Your words, photos and videos stay on this iPhone.")
                             .themeFont(.footnote)
                             .foregroundStyle(.secondary)
                     }

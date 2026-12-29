@@ -36,6 +36,15 @@ final class Message {
     var imageWidth: Int = 0
     var imageHeight: Int = 0
 
+    /// File name inside Documents/Videos for a recorded video; nil otherwise.
+    var videoFileName: String?
+    /// Pixel dimensions of the video, for steady layout before its thumbnail loads.
+    var videoWidth: Int = 0
+    var videoHeight: Int = 0
+
+    /// When to send a local reminder notification about this message; nil if none.
+    var reminderAt: Date? = nil
+
     var contact: Contact?
 
     init(
@@ -47,6 +56,10 @@ final class Message {
         imageFileName: String? = nil,
         imageWidth: Int = 0,
         imageHeight: Int = 0,
+        videoFileName: String? = nil,
+        videoWidth: Int = 0,
+        videoHeight: Int = 0,
+        reminderAt: Date? = nil,
         createdAt: Date = Date(),
         contact: Contact? = nil
     ) {
@@ -60,6 +73,10 @@ final class Message {
         self.imageFileName = imageFileName
         self.imageWidth = imageWidth
         self.imageHeight = imageHeight
+        self.videoFileName = videoFileName
+        self.videoWidth = videoWidth
+        self.videoHeight = videoHeight
+        self.reminderAt = reminderAt
         self.contact = contact
     }
 }
@@ -99,5 +116,11 @@ extension Message {
     var todoList: TodoList? {
         guard let text else { return nil }
         return TodoList(text)
+    }
+
+    /// True when the message has a reminder scheduled in the future.
+    var hasUpcomingReminder: Bool {
+        guard let reminderAt else { return false }
+        return reminderAt > Date()
     }
 }

@@ -48,6 +48,9 @@ enum SearchIndex {
         if let imageFileName = message.imageFileName {
             parts.append(ImageFiles.isGIF(fileName: imageFileName) ? "gif animated photo" : "photo")
         }
+        if message.videoFileName != nil {
+            parts.append("video movie clip")
+        }
         parts.append(contentsOf: dateStrings(for: message.createdAt))
         return parts.joined(separator: "\n")
     }

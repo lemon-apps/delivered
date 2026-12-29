@@ -21,7 +21,9 @@ steps".
 | Conversation themes ported from Ditto (12 presets + Glass): per-conversation theme choice, bundled fonts and wallpapers | `Sources/Delivered/Theme/`, `Sources/Delivered/Resources/Fonts/`, `Sources/Delivered/Resources/Themes/` |
 | Custom themes: builder (name, font, background/text/bubble colors, bundled or photo wallpaper), library + pencil edit/delete, wallpapers in `Documents/ThemeWallpapers` | `Sources/Delivered/Theme/ThemeBuilderView.swift`, `CustomThemeStore.swift`, `ThemeWallpaperFiles.swift` |
 | To-do `--` shorthand: checklist bubbles, persisted tap-to-strike state, Smart Punctuation dashes (`--`/`—`/`–`), export | `Sources/Delivered/Models/TodoList.swift`, `Sources/Delivered/Views/TodoBubble.swift` |
-| Optional Link Previews: OpenGraph metadata/image fetch, cached previews, export (v7) | `Sources/Delivered/Links/` |
+| Optional Link Previews: OpenGraph metadata/image fetch, cached previews, export (v8) | `Sources/Delivered/Links/` |
+| Video: system camera (Photo + Video), Photos video picker, video bubbles + full-screen player, on-device transcription of video audio | `Sources/Delivered/Data/VideoFiles.swift`, `Sources/Delivered/Data/PickedMovie.swift`, `Sources/Delivered/Views/CameraPicker.swift`, `VideoBubble.swift`, `VideoPlayerView.swift` |
+| Reminders: long-press Remind, quick picks + DatePicker, local notifications, badge edit/remove, notification tap deep link to thread/message | `Sources/Delivered/Reminders/`, `Sources/Delivered/Views/ReminderSheet.swift` |
 | Bundle ID | `io.github.lemon-apps.delivered` |
 | Code repo (public) | https://github.com/lemon-apps/delivered |
 
@@ -138,9 +140,9 @@ From [`listing.md`](listing.md):
   on devices with a camera; the simulator hides the option. Verify it once on a physical iPhone.
 - **Interruption audio** was simulated by backgrounding (saved an Interrupted memo); verify a real
   phone call/Siri/lock interruption and pinch-zoom in the photo viewer on a physical iPhone.
-- **Force-quit while recording**: normal backgrounding/locking and system termination save an
-  Interrupted memo; an abrupt crash/kill recovers via a journal marker only if the audio file is
-  still readable (an unfinalized m4a may be discarded).
+- **Force-quit while recording**: recordings are PCM `.wav`; normal backgrounding/locking saves an
+  Interrupted memo, and an abrupt crash/kill is recovered on next launch by repairing the WAV
+  header from the raw samples (verified in the simulator).
 - **Source** is public at https://github.com/lemon-apps/delivered and is linked from Settings →
   Source Code; the site/support page links to it as well.
 - **Conversation themes** were verified in the simulator: Glass plus all twelve Ditto-ported
@@ -170,6 +172,20 @@ From [`listing.md`](listing.md):
   repaired from the raw samples: verified in the simulator with normal stop, lock interruption, and
   an abrupt kill mid-recording (the next launch repaired the WAV header, created an interrupted memo
   and played it), with existing `.m4a` memos still working.
+- **Video** was verified in the simulator using a Photos-library video (the simulator hides the
+  live camera source): picking it from the Photos picker, importing it into the pending tray with a
+  poster thumbnail and duration, sending it into a video bubble, playing it full screen with the
+  standard player, collapsing/expanding its transcript panel, and persisting the `.mov` in
+  `Documents/Videos`. The system camera (Photo/Video toggle), camera button beside voice memo, and
+  video mic routing need a physical iPhone; video transcription uses the same on-device
+  SpeechAnalyzer path after extracting the soundtrack with AVAssetExportSession and should be
+  verified on device.
+- **Reminders** were verified in the simulator: long-press **Remind** on a text message and on a
+  video, quick picks and DatePicker in the sheet, notification permission, badge under the
+  message, schedule persisted in SwiftData, local notification delivered both foreground and with
+  the app terminated, and tapping the banner opened the right thread, scrolled to and highlighted
+  the message (including cold launch). Badge edit/remove UI and notification cancel on delete were
+  exercised in code paths; test rescheduling/removal and actual delivery timing on device.
 - **To-do `--` shorthand** was verified in the simulator: typing `-- item` lines with the
   software keyboard (Return adds a new line, arrow sends), sending as a checklist bubble, tapping
   items to strike/undo, state surviving relaunch, rendering in Glass and themed conversations,
@@ -189,7 +205,7 @@ From [`listing.md`](listing.md):
   HTTPS link. Turn the toggle off for a fully offline app. App Privacy remains Data Not
   Collected (no developer server, no collection); the policy page discloses direct site
   requests for Link Previews.
-- Export format is now **v7** (v1–v6 still restore; retired background/app-theme fields from older files are ignored, and v7 adds `customThemes` and `themes/` wallpaper photos).
+- Export format is now **v8** (v1–v7 still restore; retired background/app-theme fields from older files are ignored; v7 added `customThemes` and `themes/` wallpapers, and v8 adds `videos/`, `video`, `videoWidth`, `videoHeight` and `reminderAt`).
 
 - **"A year ago today"** and **in-app lock** are intentionally not in v1 (use iOS's long-press →
   Require Face ID).

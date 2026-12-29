@@ -8,7 +8,8 @@ enum Library {
     static func delete(contact: Contact, in context: ModelContext) {
         let messages = contact.messages ?? []
         for message in messages {
-            removeAudio(for: message)
+            removeMedia(for: message)
+            ReminderScheduler.cancel(for: message.id)
         }
         for message in messages {
             context.delete(message)
@@ -18,14 +19,18 @@ enum Library {
     }
 
     static func delete(message: Message, in context: ModelContext) {
-        removeAudio(for: message)
+        removeMedia(for: message)
+        ReminderScheduler.cancel(for: message.id)
         context.delete(message)
         try? context.save()
     }
 
-    private static func removeAudio(for message: Message) {
+    private static func removeMedia(for message: Message) {
         if let fileName = message.audioFileName {
             try? FileManager.default.removeItem(at: AudioFiles.url(for: fileName))
+        }
+        if let fileName = message.videoFileName {
+            VideoFiles.remove(fileName)
         }
         if let fileName = message.imageFileName {
             ImageFiles.remove(fileName)

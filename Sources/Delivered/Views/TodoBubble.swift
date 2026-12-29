@@ -10,6 +10,7 @@ struct TodoBubble: View {
     let todo: TodoList
     var linkPreview: LinkPreview? = nil
     let onCopy: () -> Void
+    let onRemind: () -> Void
     let onSelect: () -> Void
     let onDelete: () -> Void
 
@@ -67,6 +68,10 @@ struct TodoBubble: View {
         .contextMenu {
             Button(action: onCopy) {
                 Label("Copy Message", systemImage: "doc.on.doc")
+            }
+            .tint(.primary)
+            Button(action: onRemind) {
+                Label(message.hasUpcomingReminder ? "Edit Reminder" : "Remind", systemImage: "bell")
             }
             .tint(.primary)
             Button(action: onSelect) {
